@@ -1,7 +1,7 @@
 # Guía para Carlos
 
 Todo lo que hay que hacer una sola vez, y qué hacer cuando algo falla.
-La app ya está publicada en GitHub Pages: **https://ENLACE-DE-LA-APP/** (lo reemplazo al publicar).
+La app ya está publicada en GitHub Pages: **https://carloshernanpaz7-spec.github.io/bitacora-jaragual/**.
 
 ---
 
@@ -46,7 +46,7 @@ La app ya está publicada en GitHub Pages: **https://ENLACE-DE-LA-APP/** (lo ree
 
 ## E. Configurar tu teléfono y generar el enlace para tu papá
 
-13. En tu celular abre **https://ENLACE-DE-LA-APP/** → escribe la URL `/exec` y el PIN → **Guardar y probar**.
+13. En tu celular abre **https://carloshernanpaz7-spec.github.io/bitacora-jaragual/** → escribe la URL `/exec` y el PIN → **Guardar y probar**.
 14. Menú del navegador → **Agregar a pantalla de inicio** (o **Instalar app**).
 15. En la app: **Ajustes → Compartir enlace de configuración** → WhatsApp → tu papá (y Joan).
     El enlace lleva la URL y el PIN después del `#`: el `#` nunca viaja a ningún servidor, pero el chat lo guarda. No lo publiques en grupos.
@@ -124,7 +124,7 @@ Puedes dejar los dos modos activos: un registro nunca se escribe dos veces.
 ## L. Pruebas
 
 **Automáticas**
-- Code.gs (numeración `#N.k` con normalización de fechas, que un ID no se escriba dos veces y lectura del JSON): paso 10, o abre `https://ENLACE-DE-LA-APP/pruebas/`.
+- Code.gs (numeración `#N.k` con normalización de fechas, que un ID no se escriba dos veces y lectura del JSON): paso 10, o abre `https://carloshernanpaz7-spec.github.io/bitacora-jaragual/pruebas/`.
 - Procesador (lectura del JSON de `claude -p`, sesión vencida, límite de uso):
   ```powershell
   cd procesador; py -m unittest -v test_procesar
