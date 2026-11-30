@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="es-CO">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pruebas de la bitácora</title>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#101a13);--ink:light-dark(#18261c,#e8efe6);--ok:light-dark(#2f5d3a,#7cc28d);--err:light-dark(#a3332a,#f08a80)}
+body{margin:0;padding:16px;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
+pre{white-space:pre-wrap;font:15px/1.5 ui-monospace,Consolas,monospace}
+h1{font-size:24px;margin:0 0 8px}
+.ok{color:var(--ok)}.err{color:var(--err)}
+</style>
+</head>
+<body>
+<h1>Pruebas automáticas de Code.gs</h1>
+<p id="res">Corriendo…</p>
+<pre id="log"></pre>
+<script>
+(async function () {
+  var log = document.getElementById('log'), res = document.getElementById('res');
+  try {
+    var t = await Promise.all(['../apps-script/Code.gs', '../apps-script/Pruebas.gs'].map(function (u) {
+      return fetch(u, { cache: 'no-store' }).then(function (r) { if (!r.ok) throw new Error(u + ': ' + r.status); return r.text(); });
+    }));
+    var lineas = [];
+    var r = (0, eval)(t[0] + '\n' + t[1] + '\n;ejecutarPruebas(function (s) { lineas.push(s); });');
+    log.textContent = lineas.join('\n');
+    res.textContent = r.ok + ' pruebas bien, ' + r.mal + ' fallaron.';
+    res.className = r.mal ? 'err' : 'ok';
+  } catch (e) { res.textContent = 'No se pudieron correr: ' + e.message; res.className = 'err'; }
+})();
+</script>
+</body>
+</html>

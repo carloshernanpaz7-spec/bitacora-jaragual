@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="es-CO">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Bitácora El Jaragual</title>
+<meta name="description" content="Bitácora de visitas de la finca El Jaragual.">
+<meta name="theme-color" content="#2f5d3a">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* Libreta de campo de la finca: verde hoja dominante, tierra de apoyo, amarillo banano de acento. */
+:root{color-scheme:light dark;
+  --bg:light-dark(#ffffff,#101a13);--paper:light-dark(#f4f7f1,#18241b);--ink:light-dark(#18261c,#e8efe6);
+  --muted:light-dark(#4d5e51,#a9bcad);--line:light-dark(#d9e3d6,#2b3b2f);--leaf:light-dark(#2f5d3a,#7cc28d);
+  --leafInk:light-dark(#ffffff,#0d1a10);--soil:light-dark(#6b4a2f,#c9a17c);--banana:#f2c230;--bananaInk:#2a2105;
+  --err:light-dark(#a3332a,#f08a80);--errBg:light-dark(#fbe7e5,#3a1d1a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 "Barlow",system-ui,sans-serif;overflow-x:clip}
+main{max-width:680px;margin:0 auto;padding:0 16px 80px}
+header{background:var(--leaf);color:var(--leafInk);padding:calc(18px + env(safe-area-inset-top)) 16px 22px}
+header .in{max-width:680px;margin:0 auto;display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px}
+h1{font:700 clamp(32px,8vw,46px)/1.05 "Barlow Condensed",sans-serif;margin:0;text-wrap:balance}
+header p{margin:4px 0 0;opacity:.9;font-size:16px}
+.links{display:flex;gap:8px;flex-wrap:wrap}
+.links a,.links button{color:inherit;background:transparent;border:1.5px solid currentColor;border-radius:999px;padding:8px 16px;text-decoration:none;font:600 16px "Barlow",sans-serif;min-height:44px;display:inline-flex;align-items:center;cursor:pointer}
+h2{font:700 26px/1.1 "Barlow Condensed",sans-serif;margin:0 0 12px}
+section{border-bottom:1px solid var(--line);padding:24px 0}
+section:last-of-type{border-bottom:0}
+.lab{display:block;font-size:16px;color:var(--muted);margin:16px 0 6px;font-weight:600}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chips button,.chip{min-height:48px;padding:8px 18px;border-radius:999px;border:1.5px solid var(--line);background:var(--paper);color:var(--ink);font:600 17px "Barlow",sans-serif;cursor:pointer}
+.chips button[aria-pressed=true]{background:var(--leaf);border-color:var(--leaf);color:var(--leafInk)}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+input[type=date],input[type=text],input[type=url],input[type=password]{font:17px "Barlow",sans-serif;padding:10px 12px;border-radius:10px;border:1.5px solid var(--line);background:var(--paper);color:var(--ink);min-height:48px;width:100%}
+input[type=date]{width:auto}
+textarea{width:100%;font:18px/1.5 "Barlow",sans-serif;padding:12px;border-radius:12px;border:1.5px solid var(--line);color:var(--ink);resize:vertical;
+  background:var(--paper) repeating-linear-gradient(transparent 0 26px,var(--line) 26px 27px);background-position:0 11px;background-attachment:local;line-height:27px}
+:focus-visible{outline:3px solid var(--banana);outline-offset:2px}
+.rec{display:flex;flex-direction:column;align-items:center;gap:10px;padding:22px 0 8px}
+.mic{width:132px;height:132px;border-radius:50%;border:0;background:var(--leaf);color:var(--leafInk);cursor:pointer;display:grid;place-items:center;
+  box-shadow:0 10px 0 -4px var(--soil),0 14px 24px -10px rgba(0,0,0,.35);touch-action:manipulation}
+.mic svg{width:52px;height:52px}
+.mic.on{background:var(--banana);color:var(--bananaInk);animation:pulse 1.4s ease-in-out infinite}
+.mic.peq{width:52px;height:52px;box-shadow:0 5px 0 -2px var(--soil)}
+.mic.peq svg{width:24px;height:24px}
+@keyframes pulse{50%{transform:scale(1.05)}}
+@media (prefers-reduced-motion:reduce){.mic.on{animation:none}}
+#micTxt{font-weight:700;font-size:18px}
+.hint{font-size:16px;color:var(--muted);text-align:center;max-width:44ch}
+.sinsenal{background:var(--paper);border:1.5px dashed var(--soil);border-radius:12px;padding:12px 14px;font-weight:600;margin-top:16px}
+.partial{color:var(--muted);font-style:italic;min-height:1.5em;font-size:17px;margin-top:6px}
+.btn{width:100%;min-height:54px;border-radius:12px;border:0;font:700 19px "Barlow",sans-serif;cursor:pointer;margin-top:14px;background:var(--leaf);color:var(--leafInk)}
+.btn.alt{background:transparent;color:var(--ink);border:1.5px solid var(--line);font-weight:600;font-size:17px;min-height:48px}
+.btn.peq{width:auto;padding:8px 16px;margin-top:8px;min-height:44px;font-size:17px}
+.btn:disabled{opacity:.45;cursor:default}
+.msg{min-height:1.4em;font-size:17px;color:var(--muted);margin-top:10px;font-weight:600}
+.msg.ok{color:var(--leaf)}.msg.err{color:var(--err)}
+.aviso{border-radius:12px;padding:12px 14px;margin-top:16px;font-weight:600}
+.aviso.rojo{background:var(--errBg);color:var(--err);border:1.5px solid var(--err)}
+.aviso.amarillo{background:light-dark(#fff6d6,#2e2710);color:var(--ink);border:1.5px solid var(--banana)}
+.aviso .btn{margin-top:10px}
+.tag{display:inline-block;background:var(--banana);color:var(--bananaInk);font-weight:700;border-radius:8px;padding:1px 10px;font-size:16px}
+.tag.tierra{background:var(--soil);color:light-dark(#fff,#1a120a)}
+.tag.rojo{background:var(--err);color:light-dark(#fff,#1a0a08)}
+.list{list-style:none;margin:0;padding:0}
+.list>li{padding:14px 0;border-top:1px solid var(--line)}
+.list>li:first-child{border-top:0}
+.meta{display:flex;gap:8px;flex-wrap:wrap;align-items:baseline;font-size:16px;color:var(--muted)}
+.meta b{color:var(--ink);font-size:18px}
+.list p{margin:6px 0 0}
+.empty{color:var(--muted)}
+.frase{background:var(--paper);border-left:4px solid var(--banana);border-radius:8px;padding:10px 14px;margin:8px 0}
+.frase mark{background:var(--banana);color:var(--bananaInk);border-radius:4px;padding:0 3px}
+.sugs{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.panel{background:var(--paper);border-radius:12px;padding:12px 14px;margin-top:10px}
+.panel textarea{background-color:var(--bg)}
+.small{font-size:16px;color:var(--muted)}
+dialog{border:0;border-radius:16px;padding:20px 16px;max-width:560px;width:calc(100% - 32px);background:var(--bg);color:var(--ink)}
+dialog::backdrop{background:rgba(0,0,0,.45)}
+#setup{min-height:100vh}
+#setup[hidden],#app[hidden],[hidden]{display:none!important}
+.link{word-break:break-all;background:var(--paper);border-radius:8px;padding:8px 10px;font-size:16px}
+.estado-red{display:inline-block;width:12px;height:12px;border-radius:50%;background:var(--leaf);margin-right:6px;vertical-align:middle}
+.estado-red.no{background:var(--err)}
+</style>
+</head>
+<body>
+
+<!-- Pantalla de primera configuración -->
+<div id="setup" hidden>
+  <header><div class="in"><div><h1>Bitácora · El Jaragual</h1><p>Primera configuración de este teléfono</p></div></div></header>
+  <main>
+    <section>
+      <h2>Conectar con la bitácora</h2>
+      <p>Lo más fácil: abre el <b>enlace de configuración</b> que te mandó Carlos por WhatsApp. Si no lo tienes, escribe aquí los datos.</p>
+      <label class="lab" for="cfgUrl">Dirección del Apps Script (termina en /exec)</label>
+      <input type="url" id="cfgUrl" inputmode="url" autocomplete="off" placeholder="https://script.google.com/macros/s/…/exec">
+      <label class="lab" for="cfgPin">PIN</label>
+      <input type="password" id="cfgPin" autocomplete="off">
+      <button class="btn" id="cfgGuardar" type="button">Guardar y probar</button>
+      <div class="msg" id="cfgMsg" aria-live="polite"></div>
+    </section>
+  </main>
+</div>
+
+<!-- App -->
+<div id="app" hidden>
+<header><div class="in">
+  <div><h1>Bitácora · El Jaragual</h1><p><span class="estado-red" id="redDot"></span><span id="redTxt">Con señal</span></p></div>
+  <div class="links">
+    <a href="https://docs.google.com/spreadsheets/d/1NhPOaizJhSCW6TFdZRGjrwdXcO31UEzloNffEs3lD7c" target="_blank" rel="noopener">Abrir la hoja</a>
+    <a href="https://drive.google.com/drive/folders/1ybKmy_uAuKDodug4PLLInNRXqgh6OItA" target="_blank" rel="noopener">Fotos</a>
+    <button type="button" id="abrirAjustes" aria-label="Ajustes">Ajustes</button>
+  </div>
+</div></header>
+
+<main>
+  <div id="avisoProcesador" class="aviso rojo" role="alert" hidden></div>
+  <div id="avisoCola" class="aviso amarillo" hidden>
+    <div id="avisoColaTxt"></div>
+    <button class="btn" id="enviarPendientes" type="button">Enviar pendientes</button>
+  </div>
+
+  <section>
+    <h2>Nuevo registro</h2>
+    <span class="lab" id="lQuien">Quién registra</span>
+    <div class="chips" id="quien" role="group" aria-labelledby="lQuien"></div>
+    <span class="lab" id="lFecha">Fecha de la visita</span>
+    <div class="row"><input type="date" id="fecha" aria-labelledby="lFecha"><div class="chips"><button type="button" id="hoy">Hoy</button><button type="button" id="ayer">Ayer</button></div></div>
+    <span class="lab" id="lEstaban">Quiénes estaban</span>
+    <div class="chips" id="estaban" role="group" aria-labelledby="lEstaban"></div>
+
+    <div class="rec" id="recBox">
+      <button class="mic" id="mic" type="button" aria-label="Dictar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
+      <div id="micTxt">Toca para dictar</div>
+      <div class="hint">Cuenta todo de corrido: qué hicieron, qué compraron, qué cosecharon y qué notaron.</div>
+    </div>
+    <div class="sinsenal" id="sinSenal" hidden></div>
+    <label class="lab" for="relato">Cuenta la visita</label>
+    <textarea id="relato" rows="9" placeholder="Ej. Hoy volteamos la pila de compost, cosechamos dos racimos de banano y compramos 6 metros de manguera…"></textarea>
+    <div class="partial" id="partial" aria-live="polite"></div>
+    <button class="btn" id="enviar" type="button">Enviar a la bitácora</button>
+    <div class="msg" id="msgEnviar" aria-live="polite"></div>
+  </section>
+
+  <section id="secPalabras">
+    <h2>Palabras por confirmar (<span id="nPalabras">0</span>)</h2>
+    <p class="small" id="palabrasDe"></p>
+    <ul class="list" id="palabras"></ul>
+    <div class="row">
+      <button class="btn alt peq" id="verTodas" type="button" aria-pressed="false">Ver las de todos</button>
+      <button class="btn alt peq" id="abrirGlosario" type="button">Agregar palabra al glosario</button>
+    </div>
+    <div class="panel" id="formGlosario" hidden>
+      <label class="lab" for="gTermino">Palabra bien escrita</label>
+      <input type="text" id="gTermino" autocomplete="off">
+      <label class="lab" for="gVariantes">Cómo sale mal a veces (opcional, separadas por coma)</label>
+      <input type="text" id="gVariantes" autocomplete="off">
+      <label class="lab" for="gQue">Qué es</label>
+      <div class="row" style="align-items:flex-start;flex-wrap:nowrap"><textarea id="gQue" rows="3"></textarea><button class="mic peq" type="button" data-dicta="gQue" aria-label="Dictar qué es"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button></div>
+      <button class="btn" id="gGuardar" type="button">Guardar en el glosario</button>
+      <div class="msg" id="gMsg" aria-live="polite"></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Últimos registros</h2>
+    <ul class="list" id="ultimos"><li class="empty">Cargando…</li></ul>
+    <div class="msg" id="msgUltimos"></div>
+  </section>
+</main>
+</div>
+
+<dialog id="ajustes">
+  <h2>Ajustes</h2>
+  <p class="small">Este teléfono está conectado a:</p>
+  <div class="link" id="ajUrl"></div>
+  <button class="btn alt" id="ajCompartir" type="button">Compartir enlace de configuración</button>
+  <p class="small">Mándalo por WhatsApp a quien vaya a usar la app: al abrirlo, su teléfono queda configurado. Lleva el PIN: no lo publiques.</p>
+  <div class="link" id="ajEnlace" hidden></div>
+  <button class="btn alt" id="ajCambiar" type="button">Cambiar dirección o PIN</button>
+  <button class="btn" id="ajCerrar" type="button">Cerrar</button>
+  <div class="msg" id="ajMsg" aria-live="polite"></div>
+</dialog>
+
+<script src="cola.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
