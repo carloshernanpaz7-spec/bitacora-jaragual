@@ -1,7 +1,106 @@
 # Guía para Carlos
 
-Todo lo que hay que hacer una sola vez, y qué hacer cuando algo falla.
-La app ya está publicada en GitHub Pages: **https://carloshernanpaz7-spec.github.io/bitacora-jaragual/**.
+La página está en **https://carloshernanpaz7-spec.github.io/bitacora-jaragual/**.
+
+- **Ya tienes la bitácora andando:** haz solo la parte de abajo, "Pasar a la página completa".
+- **Desde cero:** haz las partes A a F y después los pasos 6 a 11 de abajo.
+
+---
+
+## Pasar a la página completa
+
+Primero el Apps Script y después la página. Si te detienes a la mitad no pasa nada: la app que tienen hoy sirve con el Apps Script nuevo.
+
+**La hoja**
+
+1. Abre la hoja → **Archivo → Hacer una copia**. Ponle la fecha en el nombre. Esa es la copia de seguridad.
+2. **Extensiones → Apps Script**. Antes de cambiar nada, anota qué versión está publicada: **Implementar → Gestionar implementaciones** (dice "Versión N"). Sirve para devolverse.
+3. En `Código.gs` borra todo y pega [`apps-script/Code.gs`](apps-script/Code.gs).
+4. En `appsscript.json` borra todo y pega [`apps-script/appsscript.json`](apps-script/appsscript.json). Si no lo ves: engranaje → **Mostrar el archivo de manifiesto**.
+5. Si tienes el archivo `Pruebas`, reemplázalo también por [`apps-script/Pruebas.gs`](apps-script/Pruebas.gs). Guarda.
+6. Engranaje → **Propiedades del script** → agrega estas tres y guarda:
+
+   | Propiedad | Valor |
+   |---|---|
+   | `PIN_ADMIN` | Un número tuyo, de 6 dígitos o más, distinto del `PIN`. Con él apruebas novedades, creas sensores y borras cosas. |
+   | `FINCA_LAT` | Latitud de la finca, con punto. |
+   | `FINCA_LON` | Longitud, con el signo menos adelante. |
+
+   Las coordenadas salen de Google Maps: clic derecho sobre la finca. No las pongas en la hoja ni en el repositorio.
+7. Elige la función **`configurar`** → **Ejecutar** → **Revisar permisos** → tu cuenta → **Permitir**. Ahora pide también Drive (fotos y lecturas) y conexión a internet (pronóstico).
+8. Abajo debe decir `Listo.` Si dice "revisa", falta lo que nombra. Puedes ejecutarla otra vez sin que se dupliquen datos. Crea las pestañas nuevas y las llena con los datos de arranque; no toca los relatos.
+9. **Implementar → Gestionar implementaciones → lápiz → Versión: Nueva versión → Implementar.** No uses "Nueva implementación", porque cambia la dirección.
+10. Abre la app de siempre en el celular y manda un relato corto. Debe llegar a la Bandeja.
+
+**El computador**
+
+11. En PowerShell, en la carpeta del repositorio y en la rama `pagina-completa`:
+    ```powershell
+    powershell -ExecutionPolicy Bypass -File .\procesador\instalar.ps1
+    ```
+    En la dirección, el PIN y el token puedes dar Enter para dejar los que ya están. Quedan dos tareas: la de los relatos, cada 30 minutos, y la de novedades, una vez por semana.
+12. Pasa a Cosechas y Mediciones lo que ya está en la bitácora. Primero lo muestra y pregunta:
+    ```powershell
+    py "$env:LOCALAPPDATA\BitacoraJaragual\app\procesar.py" --llenado
+    ```
+    Fíjate en el limón ("unas cuatro manos", es dudoso) y en los 31 °C del 12 de diciembre, que son de la parte alta de la pila.
+
+**La página**
+
+13. Publica:
+    ```powershell
+    git checkout main
+    ```
+    ```powershell
+    git merge --no-ff --no-edit pagina-completa
+    ```
+    ```powershell
+    git push
+    ```
+14. Espera dos minutos y abre la app en tu celular con señal. Si sale **"Hay una versión nueva"**, tócalo. Entra con la dirección, el PIN y los relatos que ya tenías. A tu papá y a Joan les pasa lo mismo: no hay que mandarles otro enlace.
+
+**Las fotos**
+
+15. En Drive, abre la carpeta **Registro fotográfico**, que está junto a la hoja, y sube a cada carpeta las fotos de `fotos-iniciales`. En una hora aparecen en la app. Para verlas ya: Apps Script → función **`revisarFotos`** → **Ejecutar**.
+    También puedes subirlas desde la app, que les quita la ubicación antes de guardarlas.
+
+**Privacidad**
+
+16. En Drive, quita **"Cualquier persona con el enlace"** de la hoja y de la carpeta de fotos: **Compartir → Acceso general → Restringido**. Los dos enlaces quedaron en el historial público del repositorio. La app sigue igual, porque lee con el PIN. Si Joan o tu papá abren la hoja directamente, compártesela a su correo.
+
+**Los datos de muestra**
+
+17. Los sectores del mapa son inventados. En **Sectores**, toca cada uno → **Cambiar este sector** y mueve los puntos con el dedo. Al guardar deja de ser muestra.
+
+## Devolverse a la versión anterior
+
+- **La página:** en `main`, si lo último que publicaste fue la unión del paso 13:
+  ```powershell
+  git revert --no-edit -m 1 HEAD
+  ```
+  ```powershell
+  git push
+  ```
+  Los teléfonos conservan la configuración y lo que esté pendiente.
+- **El Apps Script:** **Gestionar implementaciones → lápiz →** la versión que anotaste en el paso 2 **→ Implementar**. La dirección no cambia. Las pestañas nuevas pueden quedarse: la versión anterior no las usa.
+- **La hoja:** no hace falta devolverla. Si algo quedó mal, copia lo que necesites desde la copia del paso 1.
+
+## Novedades y clima
+
+- Entran por aprobar. En la app: **Ideas → Novedades → Por aprobar**, con tu `PIN_ADMIN`.
+- Para ver qué encontraría, sin enviar nada:
+  ```powershell
+  py "$env:LOCALAPPDATA\BitacoraJaragual\app\novedades.py" --probar
+  ```
+- Para buscar ya y enviarlas: lo mismo con `--ya`.
+- Hay semanas sin ninguna. Es a propósito: solo pasa lo que tenga un enlace que abra y una fuente conocida.
+
+## Sensores
+
+- **Datos → Conectar un sensor**. La app arma la lista de compras, los cables y el programa.
+- **Con memoria:** el Arduino guarda en la tarjeta. Sacas la tarjeta y subes el archivo en **Datos → Subir archivo .CSV**. Subir el mismo archivo dos veces no duplica nada.
+- **Con wifi:** la app te da un archivo `secretos.h` con la clave del sensor. Sale una sola vez. Escribe ahí el nombre y la clave del wifi en tu computador; no lo pegues en la app ni en el repositorio.
+- Si se pierde un equipo, borra el sensor en la app y su clave deja de servir.
 
 ---
 
@@ -32,7 +131,7 @@ La app ya está publicada en GitHub Pages: **https://carloshernanpaz7-spec.githu
    - En "Bitácora 2026 en adelante": columnas **I "Relato original"** y **J "Dudas de la IA"** (no se borró ni movió nada), y en **E1** el estado del procesador.
    - Pestañas nuevas: **Bandeja**, **Glosario** (precargado con 34 términos de la hoja), **Palabras por confirmar** y **Uso**.
    - Recarga la hoja: aparece el menú **Bitácora**.
-10. (Opcional) Elige **`ejecutarPruebas`** → **Ejecutar** → **Ver → Registros**. Debe decir `43 pruebas bien, 0 fallaron`.
+10. (Opcional) Elige **`ejecutarPruebas`** → **Ejecutar** → **Ver → Registros**. Debe decir `51 pruebas bien, 0 fallaron`.
 
 ## D. Publicarlo como aplicación web (una sola vez)
 
@@ -40,7 +139,7 @@ La app ya está publicada en GitHub Pages: **https://carloshernanpaz7-spec.githu
     - Descripción: `Bitácora`
     - **Ejecutar como: Yo**
     - **Quién tiene acceso: Cualquier persona**
-12. **Implementar** → copia la **URL de la aplicación web** (termina en `/exec`). Guárdala: es la "URL del Apps Script".
+12. **Implementar** → copia la **URL de la aplicación web** (termina en `/exec`). Guárdala: es la "URL del Apps Script". Si después la necesitas: **Bitácora → Ajustes → Copiar dirección**, que la copia completa.
 
 > **Si algún día cambias Code.gs:** **Implementar → Gestionar implementaciones → lápiz → Versión: Nueva versión → Implementar.** Así la URL no cambia y no hay que reconfigurar los teléfonos.
 
@@ -48,7 +147,7 @@ La app ya está publicada en GitHub Pages: **https://carloshernanpaz7-spec.githu
 
 13. En tu celular abre **https://carloshernanpaz7-spec.github.io/bitacora-jaragual/** → escribe la URL `/exec` y el PIN → **Guardar y probar**.
 14. Menú del navegador → **Agregar a pantalla de inicio** (o **Instalar app**).
-15. En la app: **Ajustes → Compartir enlace de configuración** → WhatsApp → tu papá (y Joan).
+15. En la app: **Bitácora → Ajustes → Compartir enlace de configuración** → WhatsApp → tu papá (y Joan).
     El enlace lleva la URL y el PIN después del `#`: el `#` nunca viaja a ningún servidor, pero el chat lo guarda. No lo publiques en grupos.
 16. Si prefieres hacerlo desde el computador: abre la app en el navegador, configúrala, y usa **Ajustes → Compartir enlace de configuración** (lo copia).
 
@@ -119,7 +218,7 @@ Puedes dejar los dos modos activos: un registro nunca se escribe dos veces.
 
 33. Cambia la propiedad `PIN` en Apps Script.
 34. Corre `procesar.py --configurar` con el PIN nuevo.
-35. En tu teléfono: **Ajustes → Cambiar dirección o PIN**, y manda un enlace de configuración nuevo a los demás.
+35. En tu teléfono: **Bitácora → Ajustes → Cambiar dirección o PIN**, y manda un enlace de configuración nuevo a los demás.
 
 ## L. Pruebas
 
@@ -127,7 +226,7 @@ Puedes dejar los dos modos activos: un registro nunca se escribe dos veces.
 - Code.gs (numeración `#N.k` con normalización de fechas, que un ID no se escriba dos veces y lectura del JSON): paso 10, o abre `https://carloshernanpaz7-spec.github.io/bitacora-jaragual/pruebas/`.
 - Procesador (lectura del JSON de `claude -p`, sesión vencida, límite de uso):
   ```powershell
-  cd procesador; py -m unittest -v test_procesar
+  cd procesador; py -m unittest discover -p "test_*.py"
   ```
 
 **Manuales**
@@ -139,4 +238,4 @@ Puedes dejar los dos modos activos: un registro nunca se escribe dos veces.
 
 ## M. Actualizar la app
 
-Cambia los archivos, haz `git push` y GitHub Pages publica en uno o dos minutos. Sube el número de `VERSION` en `sw.js` (`bj-v1` → `bj-v2`) para que los teléfonos descarguen la versión nueva la próxima vez que abran la app con señal.
+Cambia los archivos, haz `git push` y GitHub Pages publica en uno o dos minutos. Sube el número de `VERSION` en `sw.js` (`bj-v2` → `bj-v3`) para que los teléfonos descarguen la versión nueva la próxima vez que abran la app con señal: les sale el botón "Hay una versión nueva".

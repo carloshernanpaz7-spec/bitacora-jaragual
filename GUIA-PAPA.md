@@ -1,16 +1,21 @@
-# Bitácora de la finca: cómo usarla
+# El Jaragual: cómo usar la página
 
-**Instalarla (una sola vez).** Abra el enlace que le mandó Carlos por WhatsApp. Toque los tres puntos de arriba a la derecha y luego **"Agregar a pantalla de inicio"** (o "Instalar app"). Desde ahí, ábrala con el ícono verde y amarillo de la libreta.
+**Abrirla.** Toque el ícono de siempre. Si arriba dice **"Hay una versión nueva"**, tóquelo una vez. Lo que tenía guardado sigue ahí.
 
 **Contar la visita.**
-1. Toque **"Papá"** en *Quién registra*. El teléfono lo recuerda.
-2. La fecha ya es la de hoy. Si la visita fue ayer, toque **"Ayer"**.
-3. Marque **quiénes estaban**.
-4. Toque el **botón redondo verde** y cuente todo de corrido: qué hicieron, qué compraron y cuánto, qué cosecharon y cuánto, y qué notaron. Hable con calma. Para terminar, toque otra vez el botón.
-5. Toque **"Enviar a la bitácora"**. Si dice **"Recibido, se ordena pronto"**, ya llegó.
+1. Toque el **botón redondo del micrófono**, abajo en el centro.
+2. Marque **"Papá"**, la fecha y quiénes estaban.
+3. Toque el **botón redondo** y cuente todo de corrido, con calma. Para terminar, tóquelo otra vez.
+4. Toque **"Enviar a la bitácora"**.
 
-**Para dictar hay que tener señal.** Si no hay señal, el botón redondo desaparece: escriba en el cuadro. No se pierde nada.
+**Medir el compost.** En Inicio toque **"Compost"**. Con el más y el menos ponga lo que marcó el termómetro. Toque si midió arriba, en el centro o abajo, y luego **"Guardar la medida"**.
 
-**"Pendiente de enviar".** Quiere decir que lo contado quedó guardado en el teléfono y se manda solo cuando vuelva la señal. No hay que hacer nada; si quiere, toque **"Enviar pendientes"** cuando ya tenga señal.
+**Tomar una foto.** Toque **"Fotos"**, abra la carpeta, toque **"Subir fotos"** y luego **"Cámara"**.
 
-**Palabras por confirmar.** A veces el teléfono entiende mal una palabra. Ahí aparece la frase con la palabra marcada en amarillo. Toque la palabra correcta, o **"Está bien así"**, o **"Ninguna: la explico"** para decir qué significa. Si no sabe, déjela: no pasa nada.
+**Ver qué hay que hacer.** En Inicio está el cuadro **"Para la próxima subida"**. Cuando termine una tarea, tóquela y queda hecha.
+
+**Si no hay señal.** Todo se guarda en el teléfono y arriba dice **"Pendiente de enviar"**. Se manda solo cuando vuelva la señal. Lo único que no sirve sin señal es dictar: ahí toca escribir.
+
+**Palabras por confirmar.** Si el teléfono entendió mal una palabra, sale marcada en amarillo en la Bitácora. Toque la correcta, o **"Está bien así"**. Si no sabe, déjela.
+
+**Para devolverse**, use el botón Atrás del teléfono. Nada se borra por tocar donde no era.
