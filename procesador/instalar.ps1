@@ -6,6 +6,7 @@ $ErrorActionPreference = 'Stop'
 $Nombre = 'Bitacora El Jaragual - procesador'
 $Base = Join-Path $env:LOCALAPPDATA 'BitacoraJaragual'
 $NombreNov = 'Bitacora El Jaragual - novedades'
+$NombreRev = 'Bitacora El Jaragual - preguntas'
 $App = Join-Path $Base 'app'
 
 Write-Host "`n== Procesador de la Bitácora El Jaragual ==`n"
@@ -27,7 +28,7 @@ Write-Host "Claude Code: $claude"
 
 # 3. Copiar el script a una carpeta fija (si mueves el repositorio, la tarea sigue funcionando)
 New-Item -ItemType Directory -Force $App | Out-Null
-Copy-Item (Join-Path $PSScriptRoot 'procesar.py'), (Join-Path $PSScriptRoot 'novedades.py') $App -Force
+Copy-Item ('procesar.py', 'novedades.py', 'claude_ia.py', 'revision.py' | ForEach-Object { Join-Path $PSScriptRoot $_ }) $App -Force
 Write-Host "Script en:   $App`n"
 
 # 4. Configuración (URL, PIN y token)
@@ -62,8 +63,20 @@ Unregister-ScheduledTask -TaskName $NombreNov -Confirm:$false -ErrorAction Silen
 Register-ScheduledTask -TaskName $NombreNov -Action $accionNov -Trigger $diario -Settings $ajustesNov -Principal $quien `
   -Description 'Una vez por semana busca novedades para la finca. Entran por aprobar.' | Out-Null
 
-Write-Host "`nTareas programadas creadas: '$Nombre' y '$NombreNov'" -ForegroundColor Green
-Write-Host 'La primera corre al iniciar sesión y cada 30 minutos; la segunda, una vez por semana. Ninguna abre ventanas.'
+# 7. Preguntas y revisión: mira cada 5 minutos; sin nada pendiente termina sin abrir Claude Code
+$accionRev = New-ScheduledTaskAction -Execute $pyw -Argument ('"' + (Join-Path $App 'revision.py') + '"') -WorkingDirectory $App
+$cadaCinco = New-ScheduledTaskTrigger -Once -At (Get-Date).AddMinutes(3) -RepetitionInterval (New-TimeSpan -Minutes 5)
+$entrarRev = New-ScheduledTaskTrigger -AtLogOn -User "$env:USERDOMAIN\$env:USERNAME"
+$entrarRev.Delay = 'PT3M'
+$entrarRev.Repetition = $cadaCinco.Repetition
+$ajustesRev = New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries `
+  -ExecutionTimeLimit (New-TimeSpan -Minutes 60) -MultipleInstances IgnoreNew -Hidden -RunOnlyIfNetworkAvailable:$false
+Unregister-ScheduledTask -TaskName $NombreRev -Confirm:$false -ErrorAction SilentlyContinue
+Register-ScheduledTask -TaskName $NombreRev -Action $accionRev -Trigger @($entrarRev, $cadaCinco) -Settings $ajustesRev -Principal $quien `
+  -Description 'Responde las preguntas de Carlos y revisa la finca una vez al día si hay datos nuevos. Todo entra por aprobar.' | Out-Null
+
+Write-Host "`nTareas programadas creadas: '$Nombre', '$NombreNov' y '$NombreRev'" -ForegroundColor Green
+Write-Host 'La primera corre al iniciar sesión y cada 30 minutos; la segunda, una vez por semana; la tercera mira cada 5 minutos. Ninguna abre ventanas.'
 Write-Host "Registro de ejecuciones: $Base\registro.log"
 Write-Host "Para ver el estado:      py `"$App\procesar.py`" --estado"
 Write-Host "Para correrlo ya:        Start-ScheduledTask -TaskName '$Nombre'"

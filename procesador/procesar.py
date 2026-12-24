@@ -86,6 +86,26 @@ def escribir_json(ruta, datos):
     os.replace(tmp, ruta)
 
 
+def poner_pausa(motivo):
+    """El plan llegó a su límite o se venció la sesión: revisiones y preguntas esperan."""
+    escribir_json(os.path.join(BASE, "pausa.json"), {"motivo": motivo, "desde": time.time()})
+
+
+def quitar_pausa():
+    try:
+        os.remove(os.path.join(BASE, "pausa.json"))
+    except OSError:
+        pass
+
+
+def en_pausa(relatos=0):
+    """'' si se puede llamar a Claude. Se prueba otra vez a la hora; si fue por el límite y hay relatos, ellos van primero."""
+    p = leer_json(os.path.join(BASE, "pausa.json"), None) or {}
+    horas = (time.time() - p.get("desde", 0)) / 3600
+    espera = horas < 1 or (p.get("motivo") == "limite" and relatos and horas < 6)
+    return p.get("motivo", "") if espera else ""
+
+
 # ---------------------------------------------------------------- Administrador de credenciales de Windows
 class CREDENTIAL(ctypes.Structure):
     _fields_ = [
@@ -352,9 +372,9 @@ def comprobar_sesion(cfg, token):
 
 
 # ---------------------------------------------------------------- ejecución
-def reportar_estado(cfg, estado, mensaje):
+def reportar_estado(cfg, estado, mensaje, uso=None):
     try:
-        llamar(cfg, "estado", {"estado": estado, "mensaje": mensaje})
+        llamar(cfg, "estado", dict({"estado": estado, "mensaje": mensaje}, **({"uso": uso} if uso else {})))
     except Exception as e:  # noqa: BLE001
         log("No se pudo reportar el estado '%s': %s" % (estado, e))
 
@@ -399,6 +419,7 @@ def ejecutar():
         if (datos.get("procesador") or {}).get("estado") == "detenido" and token:
             if comprobar_sesion(cfg, token):
                 reportar_estado(cfg, "ok", "")
+                quitar_pausa()
                 log("Sin pendientes. La sesión de Claude Code volvió a funcionar: estado ok.")
                 return 0
         log("Sin pendientes.")
@@ -419,12 +440,16 @@ def ejecutar():
 
     if estado == "auth":
         log("DETENIDO: " + mensaje)
-        reportar_estado(cfg, "detenido", mensaje)
+        poner_pausa("auth")
+        reportar_estado(cfg, "detenido", mensaje, dict(uso, resultado="sesión vencida"))
         return 3
     if estado == "limite":
         log("Límite de uso: se reintenta en la próxima ejecución.")
-        reportar_estado(cfg, "error", "Límite de uso de Claude alcanzado; se reintenta solo.")
+        poner_pausa("limite")
+        reportar_estado(cfg, "error", "Límite de uso de Claude alcanzado; se reintenta solo.", dict(uso, resultado="límite del plan"))
         return 1
+    if estado == "ok":
+        quitar_pausa()
     if estado == "fallo":
         intentos = leer_json(INTENTOS, {})
         agotados = []
@@ -560,7 +585,7 @@ def estado():
 
 
 def con_candado(f):
-    """Evita dos ejecuciones a la vez (tarea programada + ejecución manual)."""
+    """Evita dos ejecuciones a la vez: relatos, revisiones, preguntas y novedades comparten este candado."""
     os.makedirs(BASE, exist_ok=True)
     ruta = os.path.join(BASE, "procesar.lock")
     import msvcrt
