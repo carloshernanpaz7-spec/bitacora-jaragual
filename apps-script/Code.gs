@@ -1598,7 +1598,7 @@ function accionLlenado_() {
   const m = marcas_(), hechas = {};
   Object.keys(m).forEach(function (k) { if (m[k] !== 'llenado pendiente') hechas[k] = 1; });
   const l = directas_(hechas).filter(function (f) { return m[f.id] === 'llenado pendiente'; }).slice(0, 30), c = contexto_();
-  return { ok: true, filas: l, instrucciones: construirInstrucciones([]) + reglasDatos_(c.nombres, c.cultivos), mensaje: 'No hay relatos nuevos: "resultados" va vacío.' + mensajeDirectas_(l) };
+  return { ok: true, filas: l, instrucciones: construirInstrucciones([]) + reglasDatos_(c.nombres, c.cultivos), mensaje: 'No hay relatos nuevos: "resultados" va vacío. Aclaración de Carlos: los 31 °C del 12 de diciembre son de la pila de compost, parte de arriba.' + mensajeDirectas_(l) };
 }
 
 /* ---------- instalación de la página ---------- */

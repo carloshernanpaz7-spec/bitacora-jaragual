@@ -5,6 +5,7 @@
 $ErrorActionPreference = 'Stop'
 $Nombre = 'Bitacora El Jaragual - procesador'
 $Base = Join-Path $env:LOCALAPPDATA 'BitacoraJaragual'
+$NombreNov = 'Bitacora El Jaragual - novedades'
 $App = Join-Path $Base 'app'
 
 Write-Host "`n== Procesador de la Bitácora El Jaragual ==`n"
@@ -26,7 +27,7 @@ Write-Host "Claude Code: $claude"
 
 # 3. Copiar el script a una carpeta fija (si mueves el repositorio, la tarea sigue funcionando)
 New-Item -ItemType Directory -Force $App | Out-Null
-Copy-Item (Join-Path $PSScriptRoot 'procesar.py') $App -Force
+Copy-Item (Join-Path $PSScriptRoot 'procesar.py'), (Join-Path $PSScriptRoot 'novedades.py') $App -Force
 Write-Host "Script en:   $App`n"
 
 # 4. Configuración (URL, PIN y token)
@@ -52,8 +53,17 @@ Unregister-ScheduledTask -TaskName $Nombre -Confirm:$false -ErrorAction Silently
 Register-ScheduledTask -TaskName $Nombre -Action $accion -Trigger @($alEntrar, $cadaMedia) -Settings $ajustes -Principal $quien `
   -Description 'Ordena con Claude Code los relatos pendientes de la Bitácora El Jaragual. Sin pendientes no abre Claude Code.' | Out-Null
 
-Write-Host "`nTarea programada creada: '$Nombre'" -ForegroundColor Green
-Write-Host 'Corre al iniciar sesión y cada 30 minutos, sin abrir ventanas.'
+# 6. Novedades: el programa revisa cada día si ya pasó una semana, y solo entonces busca
+$accionNov = New-ScheduledTaskAction -Execute $pyw -Argument ('"' + (Join-Path $App 'novedades.py') + '"') -WorkingDirectory $App
+$diario = New-ScheduledTaskTrigger -Daily -At '10:10'
+$ajustesNov = New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries `
+  -ExecutionTimeLimit (New-TimeSpan -Minutes 40) -MultipleInstances IgnoreNew -Hidden -RunOnlyIfNetworkAvailable:$false
+Unregister-ScheduledTask -TaskName $NombreNov -Confirm:$false -ErrorAction SilentlyContinue
+Register-ScheduledTask -TaskName $NombreNov -Action $accionNov -Trigger $diario -Settings $ajustesNov -Principal $quien `
+  -Description 'Una vez por semana busca novedades para la finca. Entran por aprobar.' | Out-Null
+
+Write-Host "`nTareas programadas creadas: '$Nombre' y '$NombreNov'" -ForegroundColor Green
+Write-Host 'La primera corre al iniciar sesión y cada 30 minutos; la segunda, una vez por semana. Ninguna abre ventanas.'
 Write-Host "Registro de ejecuciones: $Base\registro.log"
 Write-Host "Para ver el estado:      py `"$App\procesar.py`" --estado"
 Write-Host "Para correrlo ya:        Start-ScheduledTask -TaskName '$Nombre'"

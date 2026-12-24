@@ -11,10 +11,12 @@ Uso:
   pythonw procesar.py              ejecución normal (la que lanza la tarea programada)
   python  procesar.py --configurar guarda URL, PIN y el token de Claude Code
   python  procesar.py --probar     ejecución normal mostrando el registro en pantalla
+  python  procesar.py --llenado    saca cosechas y medidas de lo que ya estaba en la bitácora; las muestra y pregunta antes de guardar
   python  procesar.py --estado     muestra la configuración y las últimas líneas del registro
 
 Solo usa la biblioteca estándar de Python.
 """
+import base64
 import ctypes
 import json
 import os
@@ -178,6 +180,33 @@ def _texto(v):
     return v or "—"
 
 
+def limpiar_datos(o):
+    """Cosechas y medidas que vengan en un resultado. El Apps Script vuelve a revisarlas."""
+    def lista(clave, campos, obligatorios):
+        r = []
+        for x in (o.get(clave) if isinstance(o.get(clave), list) else [])[:20]:
+            if not isinstance(x, dict):
+                continue
+            f = {c: "" if x.get(c) is None or isinstance(x.get(c), (dict, list)) else str(x[c]).strip()[:80] for c in campos}
+            f["dudoso"] = x.get("dudoso") is True
+            if all(f[c] not in ("", "—") for c in obligatorios):
+                r.append(f)
+        return r
+    return {"cosechas": lista("cosechas", ("cultivo", "cantidad", "unidad"), ("cultivo",)),
+            "medidas": lista("medidas", ("sistema", "medida", "valor", "unidad", "punto"), ("medida", "valor"))}
+
+
+def leer_directas(stdout, ids):
+    """Datos de las filas que se escribieron directo en la hoja. Las que falten no vienen en la lista."""
+    try:
+        o = extraer_json(json.loads((stdout or "").strip()).get("result"))
+        lista = o.get("directas")
+    except (ValueError, AttributeError):
+        return []
+    por_id = {str(x.get("id")): x for x in lista if isinstance(x, dict)} if isinstance(lista, list) else {}
+    return [dict(id=i, **limpiar_datos(por_id[i])) for i in ids if i in por_id]
+
+
 def validar_resultado(o, id_):
     """Limpia un resultado; devuelve dict listo para el Apps Script o {'id', 'error'}."""
     if not isinstance(o, dict):
@@ -201,6 +230,7 @@ def validar_resultado(o, id_):
             if isinstance(p, dict) and p.get("palabra")
         ],
     }
+    r.update(limpiar_datos(o))
     if all(r[k] == "—" for k in ("hecho", "compras", "cosecha", "observaciones")):
         return {"id": id_, "error": "La IA devolvió todos los campos vacíos"}
     return r
@@ -274,27 +304,38 @@ def entorno_claude(token):
         "CLAUDE_CODE_DISABLE_CLAUDE_MDS": "1",
         "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1",
         "DISABLE_AUTOUPDATER": "1",
-        "CLAUDE_CODE_MAX_OUTPUT_TOKENS": "12000",
+        "CLAUDE_CODE_MAX_OUTPUT_TOKENS": "20000",
     })
     return env
 
 
-def correr_claude(cfg, token, instrucciones, mensaje):
+def correr_claude(cfg, token, instrucciones, mensaje, herramientas="", vueltas=1, tiempo=TIMEOUT_CLAUDE, pdf=None):
     for d in (CLAUDE_CFG, VACIA, TRABAJO):
         os.makedirs(d, exist_ok=True)
-    ruta_sys = os.path.join(TRABAJO, "instrucciones.txt")
+    ruta_sys = os.path.join(TRABAJO, "instrucciones-%d.txt" % os.getpid())
     with open(ruta_sys, "w", encoding="utf-8") as f:
         f.write(instrucciones)
-    args = [cfg["claude"], "-p", "--output-format", "json", "--max-turns", "1", "--model", MODELO,
-            "--tools", "", "--strict-mcp-config", "--no-session-persistence",
+    args = [cfg["claude"], "-p", "--output-format", "json", "--max-turns", str(vueltas), "--model", MODELO,
+            "--tools", herramientas, "--strict-mcp-config", "--no-session-persistence",
             "--system-prompt-file", ruta_sys]
+    if herramientas:
+        args += ["--allowed-tools", herramientas]
+    if pdf:  # el documento va dentro del mensaje: Claude no abre ningún archivo
+        args[args.index("json")] = "stream-json"
+        args += ["--input-format", "stream-json", "--verbose"]
+        mensaje = json.dumps({"type": "user", "message": {"role": "user", "content": [
+            {"type": "document", "source": {"type": "base64", "media_type": "application/pdf", "data": base64.b64encode(pdf).decode("ascii")}},
+            {"type": "text", "text": mensaje}]}}) + "\n"
     flags = 0x08000000 if os.name == "nt" else 0  # CREATE_NO_WINDOW
     try:
         p = subprocess.run(args, input=mensaje, capture_output=True, text=True, encoding="utf-8", errors="replace",
-                           cwd=VACIA, env=entorno_claude(token), timeout=TIMEOUT_CLAUDE, creationflags=flags)
-        return p.stdout, p.stderr, p.returncode
+                           cwd=VACIA, env=entorno_claude(token), timeout=tiempo, creationflags=flags)
+        salida = p.stdout
+        if pdf:  # viene una línea por evento; la que sirve es la última, de tipo "result"
+            salida = next((x for x in reversed(salida.splitlines()) if '"type":"result"' in x.replace(" ", "")), salida)
+        return salida, p.stderr, p.returncode
     except subprocess.TimeoutExpired:
-        return "", "Tiempo agotado (%s s)" % TIMEOUT_CLAUDE, -1
+        return "", "Tiempo agotado (%s s)" % tiempo, -1
     except FileNotFoundError:
         return "", "No encuentro Claude Code en " + cfg["claude"], -2
     finally:
@@ -318,9 +359,10 @@ def reportar_estado(cfg, estado, mensaje):
         log("No se pudo reportar el estado '%s': %s" % (estado, e))
 
 
-def enviar_resultados(cfg, resultados, uso):
-    escribir_json(RESULTADOS_SIN_ENVIAR, {"resultados": resultados, "uso": uso})  # por si se cae la red ahora
-    r = llamar(cfg, "resultados", {"resultados": resultados, "uso": uso}, timeout=120)
+def enviar_resultados(cfg, resultados, uso, directas=None):
+    datos = {"resultados": resultados, "uso": uso, "directas": directas or []}
+    escribir_json(RESULTADOS_SIN_ENVIAR, datos)  # por si se cae la red ahora
+    r = llamar(cfg, "resultados", datos, timeout=120)
     os.remove(RESULTADOS_SIN_ENVIAR)
     return r
 
@@ -338,7 +380,7 @@ def ejecutar():
     viejos = leer_json(RESULTADOS_SIN_ENVIAR, None)
     if viejos:
         try:
-            r = enviar_resultados(cfg, viejos["resultados"], viejos.get("uso") or {})
+            r = enviar_resultados(cfg, viejos["resultados"], viejos.get("uso") or {}, viejos.get("directas"))
             log("Reenviados resultados anteriores: %d escritos." % len(r.get("escritos", [])))
         except Exception as e:  # noqa: BLE001
             log("Aún no se pueden reenviar resultados anteriores: %s" % e)
@@ -350,9 +392,10 @@ def ejecutar():
         log("No se pudo leer la bandeja: %s" % e)
         return 1
     pendientes = datos.get("pendientes") or []
+    ids_directas = [str(i) for i in (datos.get("directas") or [])]  # un Apps Script anterior no las manda
     token = leer_token()
 
-    if not pendientes:
+    if not pendientes and not ids_directas:
         if (datos.get("procesador") or {}).get("estado") == "detenido" and token:
             if comprobar_sesion(cfg, token):
                 reportar_estado(cfg, "ok", "")
@@ -367,9 +410,11 @@ def ejecutar():
         return 3
 
     ids = [p["id"] for p in pendientes]
-    log("Procesando %d relato(s): %s" % (len(ids), ", ".join(ids)))
-    out, err, code = correr_claude(cfg, token, datos["instrucciones"], datos["mensaje"])
+    log("Procesando %d relato(s): %s · %d fila(s) directas" % (len(ids), ", ".join(ids), len(ids_directas)))
+    pedido = (datos.get("mensaje") or 'No hay relatos nuevos: "resultados" va vacío.') + (datos.get("mensajeDirectas") or "")
+    out, err, code = correr_claude(cfg, token, datos["instrucciones"], pedido)
     estado, resultados, uso, mensaje = interpretar_salida(out, err, code, ids)
+    directas = leer_directas(out, ids_directas) if estado == "ok" else []
     uso["modo"] = "computador"
 
     if estado == "auth":
@@ -383,26 +428,35 @@ def ejecutar():
     if estado == "fallo":
         intentos = leer_json(INTENTOS, {})
         agotados = []
-        for i in ids:
+        for i in ids + ids_directas:
             intentos[i] = intentos.get(i, 0) + 1
             if intentos[i] >= MAX_INTENTOS:
                 agotados.append(i)
-        log("Fallo pasajero (%s). Intentos: %s" % (mensaje, {i: intentos[i] for i in ids}))
+        log("Fallo pasajero (%s). Intentos: %s" % (mensaje, {i: intentos[i] for i in ids + ids_directas}))
         if not agotados:
             escribir_json(INTENTOS, intentos)
             return 1
-        resultados = [{"id": i, "error": "Falló %d veces: %s" % (MAX_INTENTOS, mensaje[:200])} for i in agotados]
+        fallidos = [{"id": i, "error": "Falló %d veces: %s" % (MAX_INTENTOS, mensaje[:200])} for i in agotados]
+        resultados = [x for x in fallidos if x["id"] in ids]
+        directas = [x for x in fallidos if x["id"] in ids_directas]
         for i in agotados:
             intentos.pop(i, None)
         escribir_json(INTENTOS, intentos)
+    else:  # filas directas que la IA dejó por fuera: se vuelven a pedir, hasta tres veces
+        intentos, listas = leer_json(INTENTOS, {}), {x["id"] for x in directas}
+        for i in [i for i in ids_directas if i not in listas]:
+            intentos[i] = intentos.get(i, 0) + 1
+            if intentos[i] >= MAX_INTENTOS:
+                directas.append({"id": i, "error": "La IA no devolvió esta fila"})
+        escribir_json(INTENTOS, intentos)
 
     try:
-        r = enviar_resultados(cfg, resultados, uso)
+        r = enviar_resultados(cfg, resultados, uso, directas)
     except Exception as e:  # noqa: BLE001
         log("No se pudieron enviar los resultados (quedan guardados para la próxima): %s" % e)
         return 1
     intentos = leer_json(INTENTOS, {})
-    for x in resultados:
+    for x in resultados + directas:
         intentos.pop(x["id"], None)
     escribir_json(INTENTOS, intentos)
     log("Escritos: %s · Errores: %s · Omitidos: %s · Tokens: %s/%s" % (
@@ -411,6 +465,46 @@ def ejecutar():
     dias = dias_para_vencer(uso.get("vence"))
     if dias is not None and dias <= 14:
         reportar_estado(cfg, "error", "El token de Claude Code vence en %d días: Carlos debe renovarlo (claude setup-token)." % max(dias, 0))
+    return 0
+
+
+def describir(d, fila):
+    """Líneas para mostrar en pantalla lo que se va a guardar de una fila de la bitácora."""
+    r = ["%s · %s · %s" % (fila.get("visita") or "sin número", fila.get("fecha"), fila.get("registra"))]
+    for c in d["cosechas"]:
+        r.append("   Cosecha: %s %s %s%s" % (c["cultivo"], c["cantidad"] or "(sin cantidad)", c["unidad"], "   <- por confirmar" if c["dudoso"] else ""))
+    for m in d["medidas"]:
+        r.append("   Medida:  %s %s %s, %s%s%s" % (m["medida"], m["valor"], m["unidad"], m["sistema"] or "sin sistema",
+                                                 ", " + m["punto"] if m["punto"] else "", "   <- por confirmar" if m["dudoso"] or not m["sistema"] else ""))
+    return r if len(r) > 1 else r + ["   (nada para sacar)"]
+
+
+def llenado(preguntar=input):
+    """Pasa a Cosechas y Mediciones lo que ya estaba en la bitácora. Muestra todo y pregunta antes de guardar."""
+    cfg, token = leer_json(CONFIG, None), leer_token()
+    if not cfg or not token:
+        print("Falta configurar: corre  py procesar.py --configurar")
+        return 2
+    d = llamar(cfg, "llenado")
+    filas = {f["id"]: f for f in d.get("filas") or []}
+    if not filas:
+        print("No queda nada por llenar.")
+        return 0
+    print("Leyendo %d registros…" % len(filas))
+    out, err, code = correr_claude(cfg, token, d["instrucciones"], d["mensaje"])
+    estado, _, _, mensaje = interpretar_salida(out, err, code, [])
+    directas = leer_directas(out, list(filas)) if estado == "ok" else []
+    if not directas:
+        print("No funcionó: " + (mensaje or "la IA no devolvió datos") + ". No se guardó nada.")
+        return 1
+    print()
+    for x in directas:
+        print("\n".join(describir(x, filas[x["id"]])))
+    if preguntar("\n¿Guardar esto en la hoja? (s/n): ").strip().lower() not in ("s", "si", "sí"):
+        print("No se guardó nada.")
+        return 0
+    r = llamar(cfg, "extraidos", {"directas": directas}, timeout=120)
+    print("Guardado: %d registros. Lo que está por confirmar se revisa en la app, en Cultivos y Sistemas." % r["directas"]["hechas"])
     return 0
 
 
@@ -495,6 +589,8 @@ def main(argv):
     if "--estado" in argv:
         estado()
         return 0
+    if "--llenado" in argv:
+        return con_candado(llenado)
     CONSOLA = "--probar" in argv and sys.stdout is not None
     try:
         return con_candado(ejecutar)
