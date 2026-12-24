@@ -14,6 +14,8 @@
 
 **Ver qué hay que hacer.** En Inicio está el cuadro **"Para la próxima subida"**. Cuando termine una tarea, tóquela y queda hecha.
 
+**Lo que dice Claude.** En cada sistema hay un cuadro que dice **"Según Claude"**, con cómo va y qué falta medir. Es una sugerencia: puede equivocarse.
+
 **Si no hay señal.** Todo se guarda en el teléfono y arriba dice **"Pendiente de enviar"**. Se manda solo cuando vuelva la señal. Lo único que no sirve sin señal es dictar: ahí toca escribir.
 
 **Palabras por confirmar.** Si el teléfono entendió mal una palabra, sale marcada en amarillo en la Bitácora. Toque la correcta, o **"Está bien así"**. Si no sabe, déjela.

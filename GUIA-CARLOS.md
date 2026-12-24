@@ -15,14 +15,17 @@ Primero el Apps Script y después la página. Si te detienes a la mitad no pasa 
 
 1. Abre la hoja → **Archivo → Hacer una copia**. Ponle la fecha en el nombre. Esa es la copia de seguridad.
 2. **Extensiones → Apps Script**. Antes de cambiar nada, anota qué versión está publicada: **Implementar → Gestionar implementaciones** (dice "Versión N"). Sirve para devolverse.
-3. En `Código.gs` borra todo y pega [`apps-script/Code.gs`](apps-script/Code.gs).
+3. En `Código.gs` borra todo y pega [`apps-script/Code.gs`](apps-script/Code.gs). Si ya lo habías pegado antes de tener las preguntas a Claude, pégalo otra vez: cambió. Para copiarlo, en la carpeta del repositorio:
+   ```powershell
+   Get-Content .\apps-script\Code.gs -Raw -Encoding UTF8 | Set-Clipboard
+   ```
 4. En `appsscript.json` borra todo y pega [`apps-script/appsscript.json`](apps-script/appsscript.json). Si no lo ves: engranaje → **Mostrar el archivo de manifiesto**.
 5. Si tienes el archivo `Pruebas`, reemplázalo también por [`apps-script/Pruebas.gs`](apps-script/Pruebas.gs). Guarda.
 6. Engranaje → **Propiedades del script** → agrega estas tres y guarda:
 
    | Propiedad | Valor |
    |---|---|
-   | `PIN_ADMIN` | Un número tuyo, de 6 dígitos o más, distinto del `PIN`. Con él apruebas novedades, creas sensores y borras cosas. |
+   | `PIN_ADMIN` | Un número tuyo, de 6 dígitos o más, distinto del `PIN`. Con él le preguntas a Claude, apruebas lo que encuentra, creas sensores y borras cosas. No se lo des a nadie: las preguntas gastan de tu plan. |
    | `FINCA_LAT` | Latitud de la finca, con punto. |
    | `FINCA_LON` | Longitud, con el signo menos adelante. |
 
@@ -34,11 +37,11 @@ Primero el Apps Script y después la página. Si te detienes a la mitad no pasa 
 
 **El computador**
 
-11. En PowerShell, en la carpeta del repositorio y en la rama `pagina-completa`:
+11. En PowerShell, en la carpeta del repositorio y en la rama `revision-ia`, que trae la página completa y a Claude:
     ```powershell
     powershell -ExecutionPolicy Bypass -File .\procesador\instalar.ps1
     ```
-    En la dirección, el PIN y el token puedes dar Enter para dejar los que ya están. Quedan dos tareas: la de los relatos, cada 30 minutos, y la de novedades, una vez por semana.
+    En la dirección, el PIN y el token puedes dar Enter para dejar los que ya están. Quedan tres tareas: la de los relatos, cada 30 minutos; la de novedades, una vez por semana; y la de preguntas, que mira cada 5 minutos.
 12. Pasa a Cosechas y Mediciones lo que ya está en la bitácora. Primero lo muestra y pregunta:
     ```powershell
     py "$env:LOCALAPPDATA\BitacoraJaragual\app\procesar.py" --llenado
@@ -52,7 +55,7 @@ Primero el Apps Script y después la página. Si te detienes a la mitad no pasa 
     git checkout main
     ```
     ```powershell
-    git merge --no-ff --no-edit pagina-completa
+    git merge --no-ff --no-edit revision-ia
     ```
     ```powershell
     git push
@@ -84,6 +87,41 @@ Primero el Apps Script y después la página. Si te detienes a la mitad no pasa 
   Los teléfonos conservan la configuración y lo que esté pendiente.
 - **El Apps Script:** **Gestionar implementaciones → lápiz →** la versión que anotaste en el paso 2 **→ Implementar**. La dirección no cambia. Las pestañas nuevas pueden quedarse: la versión anterior no las usa.
 - **La hoja:** no hace falta devolverla. Si algo quedó mal, copia lo que necesites desde la copia del paso 1.
+
+## Claude en la página
+
+**Probarlo**
+
+1. Mira qué encontraría, sin guardar nada:
+   ```powershell
+   py "$env:LOCALAPPDATA\BitacoraJaragual\app\revision.py" --probar
+   ```
+2. En el celular: **Compost → Preguntar a Claude**, escribe algo y pon tu `PIN_ADMIN`. Con el computador prendido, empieza en 5 minutos o menos.
+3. La respuesta sale en **Ideas → Claude**. Ábrela y toca **Aprobar** o **Descartar**. Tu papá y Joan solo ven lo aprobado.
+
+**Cómo funciona**
+
+- Una vez al día revisa lo nuevo y trae tres hallazgos o menos. Si no hay nada nuevo, no llama a Claude.
+- El cuadro "Según Claude" de cada sistema sale sin que lo apruebes. Lo ven todos.
+- Si descartas un hallazgo, escribe por qué. No lo repite, salvo que haya un dato nuevo.
+- Nunca cambia registros, medidas, fotos ni metas.
+- Los topes y el consumo del mes están en **Bitácora → Ajustes → Claude**. El costo es una estimación: no se cobra aparte, gasta de los límites de tu plan.
+- Si se llega al límite del plan, los relatos van primero y las preguntas esperan.
+
+**Apagarlo**
+
+- Solo la revisión o solo las preguntas: pon su tope en 0 en **Ajustes → Claude**.
+- Todo:
+  ```powershell
+  Disable-ScheduledTask -TaskName 'Bitacora El Jaragual - preguntas'
+  ```
+- Para prenderlo otra vez:
+  ```powershell
+  Enable-ScheduledTask -TaskName 'Bitacora El Jaragual - preguntas'
+  ```
+  Los relatos y las novedades siguen igual en los dos casos.
+
+**Las condiciones de Anthropic.** [La página legal](https://code.claude.com/docs/en/legal-and-compliance) dice que la suscripción es para el uso normal de quien la paga, y que no se puede usar para atender pedidos de otras personas. Por eso solo tú preguntas. No habla de tareas programadas como estas. Si tienes dudas, pregúntale a Anthropic. Si algún día la usan más personas, toca pasar a una clave de API: el cambio va en `procesador/claude_ia.py` y hoy está apagado.
 
 ## Novedades y clima
 

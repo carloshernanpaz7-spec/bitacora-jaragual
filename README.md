@@ -16,7 +16,7 @@ Computador de Carlos ── cada 30 min ─────────┘  procesad
 | `js/bitacora.js` | La bitácora: dictado, registros, palabras por confirmar, glosario y ajustes |
 | `js/` (los demás) | Un archivo por pantalla; `tipos.js` tiene los tipos de sistema, `csv.js` lee archivos de sensores y `arduino.js` arma los programas |
 | `apps-script/` | `Code.gs` (lo único que escribe en la hoja y en Drive), `Pruebas.gs`, `appsscript.json` |
-| `procesador/` | `procesar.py` (relatos), `novedades.py` (semanal), instalador de Windows y pruebas |
+| `procesador/` | `procesar.py` (relatos), `novedades.py` (semanal), `revision.py` (revisión diaria y preguntas), `claude_ia.py` (lo único que llama a Claude), instalador de Windows y pruebas |
 | `pruebas/` | `index.html` corre las pruebas; `app.html` abre la app con una hoja simulada; `recorrido.js` revisa pantallas y flujos |
 | `GUIA-CARLOS.md` | Instalación y mantenimiento, paso a paso |
 | `GUIA-PAPA.md` | Media página para leer en voz alta |
@@ -31,6 +31,7 @@ Computador de Carlos ── cada 30 min ─────────┘  procesad
 - **Envío en segundo plano:** Android usa Background Sync. iOS no lo tiene, así que allá la cola se envía al abrir la app o al volver la señal.
 
 - **Novedades:** van aparte de los relatos. La búsqueda usa solo `WebSearch` y `WebFetch`; el informe del IDEAM lo baja el programa y se lee en otra llamada sin herramientas. Ninguna recibe el PIN ni archivos del computador. Todo entra por aprobar.
+- **Revisión y preguntas:** solo con `PIN_ADMIN`. Una llamada sin herramientas lee los datos de la finca y, si hace falta, escribe la búsqueda; otra con internet recibe solo esa búsqueda. El programa descarta lo que cite un registro que no existe. Todo entra por aprobar, menos la conclusión de cada sistema.
 - **Fotos:** el teléfono las vuelve a dibujar a 1.600 px antes de subirlas, y así pierden la ubicación. La app las pide con el PIN; no usa enlaces públicos.
 - **Pronóstico:** [Open-Meteo](https://open-meteo.com/en/terms), consultado desde el Apps Script (CC BY 4.0). Es estimado, no medido en la finca.
 
