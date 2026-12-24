@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="es-CO"><head><meta charset="utf-8"><title>App con datos inventados</title></head><body>
+<script>
+/* Abre la app de verdad contra la hoja simulada. ?vacia ?anios (dos años inventados) ?nuevo (borra lo simulado) ?viejo (Apps Script de antes) ?sinsenal */
+(async function () {
+  var op = location.search, t = await Promise.all(['simulador.js', '../apps-script/Code.gs', '../index.html', 'anios.js'].map(function (u) { return fetch(u, { cache: 'no-store' }).then(function (r) { return r.text(); }); }));
+  var arranque = 'window.SIN_SW=true;' + t[0] + ';(0,eval)(window.__gs);' + t[3] + ';(' + function (op) {
+    var nuevo = /nuevo/.test(op) || !SIM.cargar();
+    if (nuevo) { SIM.reiniciar(/vacia/.test(op) ? [] : SIM.BITACORA); configurar(); if (/anios/.test(op)) llenarAnios(); else SIM.guardar(); }
+    window.SIN_RED = /sinsenal/.test(op); window.LLAMADAS = [];
+    var real = window.fetch;
+    window.fetch = function (u, o) {
+      if (String(u).indexOf('https://script.google.com/') !== 0) return real.apply(window, arguments);
+      if (window.SIN_RED) return Promise.reject(new TypeError('sin red'));
+      var d = JSON.parse(o.body), r; LLAMADAS.push(d.accion);
+      if (/viejo/.test(op) && ['enviar', 'leer', 'responder', 'glosario', 'pendientes', 'resultados', 'estado'].indexOf(d.accion) < 0) r = { ok: false, error: 'Acción desconocida: ' + d.accion };
+      else { r = SIM.llamar(d); if (!/anios/.test(op)) try { SIM.guardar(); } catch (e) { console.warn('El simulador no cupo'); } }
+      return new Promise(function (s) { setTimeout(function () { s(new Response(JSON.stringify(r))); }, 30); });
+    };
+  } + ')(' + JSON.stringify(op) + ');';
+  var cola = t[2].replace(/(src|href)="(js\/|estilo|icons\/|manifest)/g, '$1="../$2').replace('<head>', '<head><scr' + 'ipt>window.__gs=' + JSON.stringify(t[1]).replace(/</g, '\\u003c') + '</scr' + 'ipt><scr' + 'ipt>' + arranque.replace(/<\//g, '<\\/') + '</scr' + 'ipt>');
+  if (!/[#&]c=/.test(location.hash) && !/sinconfig/.test(op)) await new Promise(function (s) { var r = indexedDB.open('bitacora-jaragual', 1); r.onupgradeneeded = function () { r.result.createObjectStore('cola', { keyPath: 'clave' }); r.result.createObjectStore('ajustes'); }; r.onsuccess = function () { var x = r.result.transaction('ajustes', 'readwrite'); x.objectStore('ajustes').put({ url: 'https://script.google.com/macros/s/PRUEBA/exec', pin: '123456' }, 'config'); x.oncomplete = function () { r.result.close(); s(); }; }; });
+  if (/nuevo/.test(op)) { ['bj_borrador', 'bj_cache', 'bj_enviados', 'bj_respondidas', 'jg_registros', 'jg_usoFotos'].forEach(function (k) { localStorage.removeItem(k); }); await new Promise(function (s) { var r = indexedDB.deleteDatabase('jaragual-datos'); r.onsuccess = r.onerror = r.onblocked = s; }); await new Promise(function (s) { var r = indexedDB.open('bitacora-jaragual', 1); r.onsuccess = function () { var x = r.result.transaction('cola', 'readwrite'); x.objectStore('cola').clear(); x.oncomplete = function () { r.result.close(); s(); }; }; }); }
+  document.open(); document.write(cola); document.close();
+})();
+</script></body></html>

@@ -89,8 +89,8 @@ var BJ = (function () {
       for (var i = 0; i < items.length; i++) {
         var it = items[i];
         try {
-          var r = await api.llamar(config, it.accion, it.datos);
-          if (r && r.ok) { await api.colaQuitar(it.clave); enviados++; continue; }
+          var r = await api.llamar(config, it.accion, it.datos, it.accion === 'foto_subir' ? 120000 : 40000);
+          if (r && r.ok) { await api.colaQuitar(it.clave); enviados++; if (api.alConfirmar) api.alConfirmar(it, r); continue; }
           it.intentos = (it.intentos || 0) + 1;
           it.ultimoError = (r && r.error) || 'Error desconocido';
           await api.colaPoner(it);

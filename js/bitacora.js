@@ -1,21 +1,18 @@
-/* Bitácora El Jaragual — PWA. Funciona sin Claude: solo habla con el Apps Script. */
+/* Pantalla Bitácora: registros, dictado, palabras por confirmar, glosario y ajustes.
+   También arranca la app, porque de aquí sale la configuración del teléfono. */
 (function () {
   'use strict';
 
-  var PERSONAS = [['Carlos', 'Carlos'], ['Joan', 'Joan'], ['Johnny', 'Papá']];
-  var NOMBRE = { Carlos: 'Carlos', Joan: 'Joan', Johnny: 'Papá' };
+  var PERSONAS = J.PERSONAS, NOMBRE = J.NOMBRE;
   var LS = { quien: 'bj_quien', borrador: 'bj_borrador', cache: 'bj_cache', enviados: 'bj_enviados', respondidas: 'bj_respondidas' };
-  var $ = function (id) { return document.getElementById(id); };
+  var $ = J.$, el = J.el, lsGet = J.lsGet, lsSet = J.lsSet, lsDel = J.lsDel, uuid = J.uuid, enLinea = J.enLinea, hoyStr = J.hoy;
 
   var config = null;
+  var pestana = 0, filtro = '', abierto = null, pagina = lsGet('jg_registros', null);
   var quien = 'Carlos', estaban = new Set(['Carlos']), verTodas = false;
   var cache = null; // última respuesta de "leer"
 
   /* ---------- utilidades ---------- */
-  function lsGet(k, def) { try { var v = localStorage.getItem(k); return v === null ? def : JSON.parse(v); } catch (e) { return def; } }
-  function lsSet(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* sin almacenamiento */ } }
-  function lsDel(k) { try { localStorage.removeItem(k); } catch (e) { /* nada */ } }
-  function hoyStr(off) { var d = new Date(); d.setDate(d.getDate() + (off || 0)); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
   function fechaBonita(s) {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(s || '')) return s || '';
     return new Date(s + 'T12:00:00').toLocaleDateString('es-CO', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
@@ -32,23 +29,7 @@
     var d = Math.round(h / 24);
     return 'hace ' + d + (d === 1 ? ' día' : ' días');
   }
-  function uuid() {
-    if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
-    return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function (c) { var r = Math.random() * 16 | 0; return (c === 'x' ? r : (r & 3 | 8)).toString(16); });
-  }
-  function el(tag, attrs, hijos) {
-    var e = document.createElement(tag);
-    Object.keys(attrs || {}).forEach(function (k) {
-      if (k === 'text') e.textContent = attrs[k];
-      else if (k === 'class') e.className = attrs[k];
-      else if (k.indexOf('on') === 0) e.addEventListener(k.slice(2), attrs[k]);
-      else e.setAttribute(k, attrs[k]);
-    });
-    (hijos || []).forEach(function (h) { if (h) e.appendChild(typeof h === 'string' ? document.createTextNode(h) : h); });
-    return e;
-  }
   function msg(id, texto, tipo) { var m = $(id); m.textContent = texto || ''; m.className = 'msg' + (tipo ? ' ' + tipo : ''); }
-  function enLinea() { return navigator.onLine !== false; }
 
   /* ---------- configuración (URL + PIN) ---------- */
   function codificar(o) { return btoa(unescape(encodeURIComponent(JSON.stringify(o)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
@@ -63,7 +44,7 @@
     try {
       var o = decodificar(m[1]);
       if (!urlValida(o.u) || !o.p) throw new Error('enlace incompleto');
-      config = { url: o.u, pin: String(o.p) };
+      config = J.config = { url: o.u, pin: String(o.p) };
       await BJ.guardarAjuste('config', config);
       return true;
     } catch (e) {
@@ -86,12 +67,12 @@
     try {
       var r = await BJ.llamar(prueba, 'leer', {});
       if (!r.ok) { msg('cfgMsg', r.error || 'No funcionó.', 'err'); return; }
-      config = prueba; await BJ.guardarAjuste('config', config);
+      config = J.config = prueba; await BJ.guardarAjuste('config', config);
       guardarCache(r);
       arrancarApp();
     } catch (e) {
       if (e.red) {
-        config = prueba; await BJ.guardarAjuste('config', config);
+        config = J.config = prueba; await BJ.guardarAjuste('config', config);
         msg('cfgMsg', 'Guardado. No hay señal para probarlo ahora; se probará al volver la señal.', 'ok');
         setTimeout(arrancarApp, 1500);
       } else msg('cfgMsg', e.message, 'err');
@@ -102,8 +83,11 @@
   $('abrirAjustes').addEventListener('click', function () {
     $('ajUrl').textContent = config ? config.url.replace(/(\/s\/.{6}).+(.{6}\/exec)$/, '$1…$2') : '';
     $('ajEnlace').hidden = true; msg('ajMsg', '');
+    var e = (J.datos && J.datos.enlaces) || {};
+    [['ajHoja', e.hoja], ['ajFotos', e.fotos]].forEach(function (x) { var u = J.enlaceSeguro(x[1]); $(x[0]).hidden = !u; if (u) $(x[0]).href = u; });
     $('ajustes').showModal();
   });
+  $('ajCopiar').addEventListener('click', async function () { try { await navigator.clipboard.writeText(config.url); msg('ajMsg', 'Dirección copiada.', 'ok'); } catch (e) { $('ajUrl').textContent = config.url; msg('ajMsg', 'Mantén el dedo sobre la dirección para copiarla.'); } });
   $('ajCerrar').addEventListener('click', function () { $('ajustes').close(); });
   $('ajCambiar').addEventListener('click', function () { $('ajustes').close(); mostrarSetup(); });
   $('ajCompartir').addEventListener('click', async function () {
@@ -117,7 +101,7 @@
 
   /* ---------- chips y borrador ---------- */
   function chips(cont, esActivo, alTocar) {
-    cont.innerHTML = '';
+    J.vaciar(cont);
     PERSONAS.forEach(function (p) {
       cont.appendChild(el('button', { type: 'button', 'aria-pressed': String(esActivo(p[0])), text: p[1], onclick: function () { alTocar(p[0]); pintarChips(); guardarBorrador(); } }));
     });
@@ -218,8 +202,6 @@
 
   function pintarSenal() {
     var on = enLinea();
-    $('redDot').classList.toggle('no', !on);
-    $('redTxt').textContent = on ? 'Con señal' : 'Sin señal: todo se guarda en el teléfono';
     var mostrarMic = puedeDictar && on;
     $('recBox').hidden = !mostrarMic;
     document.querySelectorAll('[data-dicta]').forEach(function (b) { b.hidden = !mostrarMic; });
@@ -230,39 +212,12 @@
     if (!on && dictado) detenerDictado();
   }
 
-  /* ---------- cola y envío ---------- */
-  async function encolar(accion, datos, tipo, clave) {
-    await BJ.colaPoner({ clave: clave || uuid(), tipo: tipo, accion: accion, datos: datos, creado: new Date().toISOString(), intentos: 0 });
-    pedirSyncFondo();
-  }
-  function pedirSyncFondo() {
-    if (!('serviceWorker' in navigator)) return;
-    navigator.serviceWorker.ready.then(function (reg) { if (reg.sync) return reg.sync.register('enviar-cola'); }).catch(function () { /* no hay sync en este navegador */ });
-  }
-  var enviandoAhora = false;
-  async function enviarPendientes(manual) {
-    if (enviandoAhora) return;
-    enviandoAhora = true;
-    try {
-      var r = await BJ.enviarCola();
-      if (manual) {
-        if (r.sinRed) msg('msgEnviar', 'Sigue sin señal. Los registros siguen guardados en el teléfono.', 'err');
-        else if (r.enviados) msg('msgEnviar', 'Enviados: ' + r.enviados + '.', 'ok');
-      }
-      if (r.enviados) await leer();
-    } catch (e) { /* se reintenta luego */ }
-    enviandoAhora = false;
-    await pintarCola();
-  }
-  async function pintarCola() {
-    var items = await BJ.colaTodos();
-    var n = items.length;
-    $('avisoCola').hidden = n === 0;
-    var conError = items.filter(function (i) { return i.ultimoError; });
-    $('avisoColaTxt').textContent = 'Pendiente de enviar (' + n + ')' + (conError.length ? ' · el servidor respondió: ' + conError[0].ultimoError : ': se envía solo cuando haya señal.');
-    pintarUltimos(items);
-  }
-  $('enviarPendientes').addEventListener('click', function () { enviarPendientes(true); });
+  /* ---------- cola y envío: la cola es la misma para toda la app ---------- */
+  function encolar(accion, datos, tipo, clave) { return J.encolar(accion, datos, tipo, clave); }
+  function enviarPendientes(manual) { return J.enviar(manual); }
+  J.alEnviar = function () { leer(); };
+  J.pintarBitacora = function () { if (config) pintarUltimos(J.cola); };
+  function pintarCola() { return J.leerCola(); }
 
   $('enviar').addEventListener('click', async function () {
     var relato = $('relato').value.trim();
@@ -282,7 +237,7 @@
     enviados[reg.id] = { fecha: reg.fechaVisita, registra: reg.registra, resumen: relato.slice(0, 200), enviado: new Date().toISOString() };
     lsSet(LS.enviados, enviados);
     $('relato').value = ''; lsDel(LS.borrador); guardarBorrador();
-    var r = await BJ.enviarCola().catch(function () { return { sinRed: true }; });
+    var r = (await J.enviar()) || { sinRed: !enLinea() };
     $('enviar').disabled = false;
     var sigue = (await BJ.colaTodos()).some(function (i) { return i.clave === reg.id; });
     if (!sigue) { msg('msgEnviar', 'Recibido, se ordena pronto.', 'ok'); leer(); }
@@ -301,7 +256,7 @@
         if (r.pin === false) msg('msgUltimos', 'El PIN no coincide. Pídele a Carlos un enlace de configuración nuevo.', 'err');
         return;
       }
-      guardarCache(r);
+      guardarCache(r); leerPagina(0);
       // Limpia lo que el servidor ya procesó o ya conoce
       var env = lsGet(LS.enviados, {});
       (r.procesados || []).forEach(function (p) { delete env[p.id]; });
@@ -312,10 +267,21 @@
       lsSet(LS.respondidas, resp.filter(function (k) { return vivas.indexOf(k) >= 0; }));
       msg('msgUltimos', '');
     } catch (e) {
-      if (cache && cache.leidoEn) msg('msgUltimos', 'Sin señal. Mostrando lo guardado el ' + new Date(cache.leidoEn).toLocaleString('es-CO', { dateStyle: 'medium', timeStyle: 'short' }) + '.');
+      if (cache && cache.leidoEn) msg('msgUltimos', 'Sin señal. Mostrando lo guardado el ' + new Date(cache.leidoEn).toLocaleString('es-CO', { dateStyle: 'medium', timeStyle: 'short' }).replace(/\.$/, '') + '.');
       else msg('msgUltimos', 'Sin señal y todavía no hay registros guardados en este teléfono.');
     }
     pintarTodo();
+  }
+
+  /** Registros completos, por páginas. Con el Apps Script viejo se ven los 8 últimos, como antes. */
+  async function leerPagina(desde) {
+    try {
+      var r = await J.pedir('registros', { desde: desde, cuantos: 20, registra: filtro });
+      if (desde && pagina) { pagina.registros = pagina.registros.concat(r.registros); pagina.total = r.total; }
+      else pagina = { total: r.total, registros: r.registros, filtro: filtro };
+      if (!filtro && !desde) lsSet('jg_registros', pagina);
+    } catch (e) { if (desde) J.aviso(e.message, 'err'); }
+    pintarUltimos(J.cola);
   }
 
   async function pintarTodo() { pintarProcesador(); pintarPalabras(); await pintarCola(); }
@@ -340,47 +306,56 @@
     a.hidden = true;
   }
 
-  function itemRegistro(cab, etiqueta, claseTag, textos) {
-    var meta = el('div', { class: 'meta' }, [el('b', { text: cab })]);
-    if (etiqueta) meta.appendChild(el('span', { class: 'tag ' + (claseTag || ''), text: etiqueta }));
-    var li = el('li', {}, [meta]);
-    textos.forEach(function (t) { if (t && t[1] && t[1] !== '—') li.appendChild(el('p', { text: t[0] + t[1] })); });
+  function titulo(t) { // la primera frase, corta
+    t = String(t || '').replace(/^[•\-\s]+/, '').split(/[.\n]/)[0].trim();
+    return t.length > 64 ? t.slice(0, 62).replace(/\s+\S*$/, '') + '…' : t;
+  }
+  function itemRegistro(clave, fecha, quienR, etiqueta, clase, cab, textos) {
+    var ab = abierto === clave, li = el('li', { class: 'reg' });
+    li.appendChild(el('button', { type: 'button', class: 'regcab', 'aria-expanded': String(ab), onclick: function () { abierto = ab ? null : clave; pintarUltimos(J.cola); } }, [
+      el('span', { class: 'regmeta' }, [el('span', { text: J.fecha(fecha) + ', ' + (NOMBRE[quienR] || quienR) }), el('span', { class: 'tag ' + (clase || ''), text: etiqueta })]),
+      el('span', { class: 'regtit', text: titulo(cab) || 'Sin texto' })]));
+    if (ab) li.appendChild(el('div', { class: 'regdet' }, textos.filter(function (t) { return t && t[1] && t[1] !== '—'; }).map(function (t) { return el('p', {}, [t[0] ? el('b', { text: t[0] + ' ' }) : null, t[1]]); })));
     return li;
   }
 
   function pintarUltimos(cola) {
-    var ul = $('ultimos'); ul.innerHTML = '';
-    var vistos = {};
-    // 1) en la cola del teléfono
+    var ul = $('ultimos'); J.vaciar(ul);
+    J.vaciar($('filtro')).appendChild(J.opciones([['', 'Todos']].concat(PERSONAS), filtro, function (v) { filtro = v; abierto = null; pintarUltimos(J.cola); leerPagina(0); }, { class: 'ops c4', 'aria-label': 'Quién registró' }));
+    var vistos = {}, pasa = function (p) { return !filtro || String(p).indexOf(filtro) >= 0; };
     (cola || []).filter(function (i) { return i.tipo === 'registro'; }).forEach(function (i) {
       var r = i.datos.registro; vistos[r.id] = 1;
-      ul.appendChild(itemRegistro(fechaBonita(r.fechaVisita) + ' · ' + NOMBRE[r.registra], 'pendiente de enviar', 'tierra', [['', r.relato.slice(0, 200) + (r.relato.length > 200 ? '…' : '')]]));
+      if (pasa(r.registra)) ul.appendChild(itemRegistro(r.id, r.fechaVisita, r.registra, 'Por enviar', '', r.relato, [['', r.relato]]));
     });
-    // 2) en la Bandeja del servidor (por ordenar / error)
-    var bandeja = (cache && cache.bandeja) || [];
-    bandeja.forEach(function (b) {
+    ((cache && cache.bandeja) || []).forEach(function (b) {
       if (vistos[b.id]) return; vistos[b.id] = 1;
       var err = b.estado === 'error';
-      ul.appendChild(itemRegistro(fechaBonita(b.fechaVisita) + ' · ' + (NOMBRE[b.registra] || b.registra), err ? 'no se pudo ordenar' : 'por ordenar', err ? 'rojo' : '',
-        [['', b.resumen], err ? ['Carlos lo revisa: ', b.error] : null]));
+      if (pasa(b.registra)) ul.appendChild(itemRegistro(b.id, b.fechaVisita, b.registra, err ? 'No se ordenó' : 'Por ordenar', err ? 'rojo' : '', b.resumen, [['', b.resumen], err ? ['Carlos lo revisa:', b.error] : null]));
     });
-    // 3) enviados desde este teléfono que el servidor aún no lista (respuesta vieja en caché)
-    var env = lsGet(LS.enviados, {});
-    var procesados = ((cache && cache.procesados) || []).map(function (p) { return p.id; });
-    Object.keys(env).forEach(function (id) {
-      if (vistos[id] || procesados.indexOf(id) >= 0) return;
+    var env = lsGet(LS.enviados, {}), procesados = ((cache && cache.procesados) || []).map(function (p) { return p.id; });
+    Object.keys(env).forEach(function (id) { // enviados desde aquí que el servidor aún no lista
       var e = env[id];
-      if (cache && cache.leidoEn && cache.leidoEn > e.enviado) return; // el servidor ya lo conocía y no está pendiente
-      ul.appendChild(itemRegistro(fechaBonita(e.fecha) + ' · ' + NOMBRE[e.registra], 'por ordenar', '', [['', e.resumen]]));
+      if (vistos[id] || procesados.indexOf(id) >= 0 || (cache && cache.leidoEn && cache.leidoEn > e.enviado) || !pasa(e.registra)) return;
+      ul.appendChild(itemRegistro(id, e.fecha, e.registra, 'Por ordenar', '', e.resumen, [['', e.resumen]]));
     });
-    // 4) los 8 más recientes de la bitácora
-    var ult = (cache && cache.ultimos) || [];
-    ult.forEach(function (r) {
-      ul.appendChild(itemRegistro(r.visita + ' · ' + (NOMBRE[r.registra] || r.registra), fechaBonita(r.fecha), 'tierra',
-        [['', r.hecho], ['Cosecha: ', r.cosecha], ['Compras: ', r.compras]]));
-    });
-    if (!ul.children.length) ul.appendChild(el('li', { class: 'empty', text: cache ? 'Todavía no hay registros en la bitácora.' : 'Sin datos todavía. Se cargan cuando haya señal.' }));
+    var lista = pagina && (pagina.filtro === filtro || !pagina.filtro) ? pagina.registros : (cache && cache.ultimos) || [];
+    lista = lista.filter(function (r) { return pasa(r.registra); });
+    lista.forEach(function (r) { ul.appendChild(itemRegistro('v' + r.visita + r.registra, r.fecha, r.registra, r.visita, 'claro', r.hecho, [['', r.hecho], ['Cosecha:', r.cosecha], ['Compras:', r.compras], ['Para tener en cuenta:', r.observaciones], ['Estaban:', r.estaban]])); });
+    if (!ul.children.length) ul.appendChild(el('li', {}, [filtro ? el('p', { text: NOMBRE[filtro] + ' todavía no tiene registros.' }) : J.vacio(cache ? 'Todavía no hay registros.' : 'Se cargan cuando haya señal.', 'Contar la primera visita', function () { J.ir('bitacora/nuevo'); })]));
+    $('verMas').hidden = !(pagina && pagina.filtro === filtro && pagina.registros.length < pagina.total);
   }
+  $('verMas').addEventListener('click', function () { leerPagina(pagina.registros.length); });
+
+  /* ---------- pestañas ---------- */
+  J.visitas = function () { return pagina && !pagina.filtro ? pagina : null; };
+  J.registros = function () { return pagina && !pagina.filtro ? pagina.registros : (cache && cache.ultimos) || []; };
+  J.pantalla('bitacora', { titulo: 'Bitácora', barra: 'bitacora', nueva: false, pintar: function (c, p) {
+    pestana = p[0] === 'nuevo' ? 1 : 0;
+    if (quien !== J.quien()) { quien = J.quien(); pintarChips(); pintarPalabras(); }
+    J.vaciar($('pestanas')).appendChild(J.opciones([[0, 'Registros'], [1, 'Nuevo registro']], pestana, function (v) { location.replace('#/bitacora' + (v ? '/nuevo' : '')); }, { class: 'ops c2' }));
+    $('tabRegistros').hidden = pestana !== 0; $('tabNuevo').hidden = pestana !== 1;
+    pintarUltimos(J.cola);
+  }, salir: function () { if (dictado) detenerDictado(); } });
 
   /* ---------- palabras por confirmar ---------- */
   function resaltar(frase, palabra) {
@@ -393,7 +368,7 @@
     return p;
   }
   function pintarPalabras() {
-    var ul = $('palabras'); ul.innerHTML = '';
+    var ul = $('palabras'); J.vaciar(ul);
     var resp = lsGet(LS.respondidas, []);
     var todas = ((cache && cache.palabras) || []).filter(function (p) { return resp.indexOf(p.id + '|' + p.palabra) < 0; });
     var lista = verTodas ? todas : todas.filter(function (p) { return p.registra === quien; });
@@ -415,7 +390,7 @@
       var inp = el('input', { type: 'text', value: p.palabra, autocomplete: 'off', id: panelId + '-w' });
       var ta = el('textarea', { rows: '3', id: panelId + '-t', placeholder: 'Ej. es el abono de cerdo que traemos de…' });
       var micB = el('button', { class: 'mic peq', type: 'button', 'data-dicta': panelId + '-t', 'aria-label': 'Dictar qué significa' });
-      micB.innerHTML = $('mic').innerHTML; micB.hidden = !(puedeDictar && enLinea());
+      micB.appendChild($('mic').firstElementChild.cloneNode(true)); micB.hidden = !(puedeDictar && enLinea());
       li.appendChild(el('div', { class: 'panel', id: panelId, hidden: '' }, [
         el('label', { class: 'lab', for: panelId + '-w', text: '¿Cómo se dice bien?' }), inp,
         el('label', { class: 'lab', for: panelId + '-t', text: '¿Qué significa?' }),
@@ -451,23 +426,29 @@
     $('setup').hidden = true; $('app').hidden = false;
     cargarBorrador(); pintarChips(); pintarSenal();
     cache = lsGet(LS.cache, null);
-    pintarTodo();
-    enviarPendientes(false).then(leer);
+    J.arrancar().then(function () { pintarTodo(); return leer(); });
   }
 
-  window.addEventListener('online', function () { pintarSenal(); enviarPendientes(false).then(leer); });
-  window.addEventListener('offline', pintarSenal);
-  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible' && config) enviarPendientes(false).then(leer); });
-  setInterval(function () { if (config && document.visibilityState === 'visible') enviarPendientes(false); }, 45000);
+  function volver() { pintarSenal(); J.pintarEstado(); if (config) enviarPendientes(false).then(function () { leer(); J.leerDatos(); }); }
+  window.addEventListener('online', volver);
+  window.addEventListener('offline', function () { pintarSenal(); J.pintarEstado(); });
+  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') volver(); });
+  setInterval(function () { if (config && document.visibilityState === 'visible' && J.cola.length) enviarPendientes(false); }, 45000);
 
-  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () { /* sin caché sin señal */ });
+  if ('serviceWorker' in navigator && !J.sinSW) {
+    var habia = !!navigator.serviceWorker.controller, avisado = false;
+    navigator.serviceWorker.register('sw.js').catch(function () { /* sin caché sin señal */ });
+    // Una versión nueva se instala completa por detrás; se pone al reabrir o al tocar el aviso.
+    navigator.serviceWorker.addEventListener('controllerchange', function () { if (habia && !avisado) { avisado = true; $('avisoVersion').hidden = false; } habia = true; });
+    $('avisoVersion').addEventListener('click', function () { location.reload(); });
+  }
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(function () {});
 
   (async function () {
     var desdeEnlace = await leerConfigDelHash();
-    if (!config) { try { config = await BJ.leerAjuste('config'); } catch (e) { config = null; } }
+    if (!config) { try { config = J.config = await BJ.leerAjuste('config'); } catch (e) { config = null; } }
     if (!config) { mostrarSetup(); return; }
     arrancarApp();
-    if (desdeEnlace) msg('msgEnviar', 'Listo: este teléfono quedó conectado a la bitácora.', 'ok');
+    if (desdeEnlace) J.aviso('Listo: este teléfono quedó conectado.');
   })();
 })();

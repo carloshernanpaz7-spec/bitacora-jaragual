@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Bitácora El Jaragual</title>
+<title>El Jaragual</title>
 <meta name="description" content="Bitácora de visitas de la finca El Jaragual.">
 <meta name="theme-color" content="#2f5d3a">
 <link rel="manifest" href="manifest.webmanifest">
@@ -90,6 +90,7 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
 .estado-red{display:inline-block;width:12px;height:12px;border-radius:50%;background:var(--leaf);margin-right:6px;vertical-align:middle}
 .estado-red.no{background:var(--err)}
 </style>
+<link rel="stylesheet" href="estilo.css">
 </head>
 <body>
 
@@ -112,24 +113,28 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
 
 <!-- App -->
 <div id="app" hidden>
-<header><div class="in">
-  <div><h1>Bitácora · El Jaragual</h1><p><span class="estado-red" id="redDot"></span><span id="redTxt">Con señal</span></p></div>
-  <div class="links">
-    <a href="https://docs.google.com/spreadsheets/d/1NhPOaizJhSCW6TFdZRGjrwdXcO31UEzloNffEs3lD7c" target="_blank" rel="noopener">Abrir la hoja</a>
-    <a href="https://drive.google.com/drive/folders/1ybKmy_uAuKDodug4PLLInNRXqgh6OItA" target="_blank" rel="noopener">Fotos</a>
-    <button type="button" id="abrirAjustes" aria-label="Ajustes">Ajustes</button>
-  </div>
-</div></header>
+<div id="avisos">
+  <button type="button" id="avisoVersion" hidden>Hay una versión nueva. Toca para abrirla.</button>
+  <button type="button" id="avisoCola" onclick="J.verCola()" hidden><span id="avisoColaTxt"></span></button>
+  <div id="avisoSenal" hidden></div>
+</div>
 
+<div id="pantalla"></div>
+
+<!-- Bitácora: la app de siempre, completa, como una pantalla más -->
+<div id="bitacora" hidden>
+<header class="cab"><div class="in"><a class="volver" href="#/">Volver al inicio</a><div class="cabfila"><h1>Bitácora</h1><button type="button" class="enlace" id="abrirAjustes">Ajustes</button></div></div></header>
 <main>
   <div id="avisoProcesador" class="aviso rojo" role="alert" hidden></div>
-  <div id="avisoCola" class="aviso amarillo" hidden>
-    <div id="avisoColaTxt"></div>
-    <button class="btn" id="enviarPendientes" type="button">Enviar pendientes</button>
+  <div id="pestanas"></div>
+  <div id="tabRegistros">
+    <div id="filtro"></div>
+    <ul class="list" id="ultimos"><li class="empty">Cargando…</li></ul>
+    <button class="btn alt" id="verMas" type="button" hidden>Ver más</button>
+    <div class="msg" id="msgUltimos"></div>
   </div>
-
+  <div id="tabNuevo" hidden>
   <section>
-    <h2>Nuevo registro</h2>
     <span class="lab" id="lQuien">Quién registra</span>
     <div class="chips" id="quien" role="group" aria-labelledby="lQuien"></div>
     <span class="lab" id="lFecha">Fecha de la visita</span>
@@ -170,18 +175,21 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
     </div>
   </section>
 
-  <section>
-    <h2>Últimos registros</h2>
-    <ul class="list" id="ultimos"><li class="empty">Cargando…</li></ul>
-    <div class="msg" id="msgUltimos"></div>
-  </section>
+  </div>
 </main>
+</div>
+
+<nav id="barra" aria-label="Secciones"><a href="#/inicio" data-r="inicio">Inicio</a><a href="#/cultivos" data-r="cultivos">Cultivos</a><a href="#/bitacora/nuevo" data-r="bitacora" class="micro" aria-label="Contar una visita"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></a><a href="#/clima" data-r="clima">Clima</a><a href="#/fotos" data-r="fotos">Fotos</a></nav>
+<div id="avisito" role="status"></div>
 </div>
 
 <dialog id="ajustes">
   <h2>Ajustes</h2>
   <p class="small">Este teléfono está conectado a:</p>
   <div class="link" id="ajUrl"></div>
+  <button class="btn alt" id="ajCopiar" type="button">Copiar dirección</button>
+  <a class="btn alt" id="ajHoja" target="_blank" rel="noopener" hidden>Abrir la hoja</a>
+  <a class="btn alt" id="ajFotos" target="_blank" rel="noopener" hidden>Abrir las fotos en Drive</a>
   <button class="btn alt" id="ajCompartir" type="button">Compartir enlace de configuración</button>
   <p class="small">Mándalo por WhatsApp a quien vaya a usar la app: al abrirlo, su teléfono queda configurado. Lleva el PIN: no lo publiques.</p>
   <div class="link" id="ajEnlace" hidden></div>
@@ -190,7 +198,9 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
   <div class="msg" id="ajMsg" aria-live="polite"></div>
 </dialog>
 
-<script src="cola.js"></script>
-<script src="app.js"></script>
+<script src="js/cola.js"></script>
+<script src="js/nucleo.js"></script>
+<script src="js/inicio.js"></script>
+<script src="js/bitacora.js"></script>
 </body>
 </html>

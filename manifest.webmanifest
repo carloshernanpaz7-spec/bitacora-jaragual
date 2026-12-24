@@ -1,7 +1,7 @@
 {
-  "name": "Bitácora El Jaragual",
-  "short_name": "Bitácora",
-  "description": "Bitácora de visitas de la finca El Jaragual.",
+  "name": "El Jaragual",
+  "short_name": "El Jaragual",
+  "description": "La finca El Jaragual.",
   "lang": "es-CO",
   "start_url": "./",
   "scope": "./",

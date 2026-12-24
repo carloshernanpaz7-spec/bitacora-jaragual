@@ -13,11 +13,14 @@ h1{font-size:24px;margin:0 0 8px}
 </style>
 </head>
 <body>
-<h1>Pruebas automáticas de Code.gs</h1>
+<h1>Pruebas automáticas</h1>
 <p id="res">Corriendo…</p>
 <pre id="log"></pre>
 <script src="simulador.js"></script>
 <script src="acciones.js"></script>
+<script>window.SIN_SW = true;</script>
+<script src="../js/cola.js"></script>
+<script src="../js/nucleo.js"></script>
 <script>
 (async function () {
   var log = document.getElementById('log'), res = document.getElementById('res');
@@ -28,6 +31,7 @@ h1{font-size:24px;margin:0 0 8px}
     var lineas = [];
     var r = (0, eval)(t[0] + '\n' + t[1] + '\n;ejecutarPruebas')(function (s) { lineas.push(s); });
     var a = probarAcciones(function (s) { lineas.push(s); }); r.ok += a.ok; r.mal += a.mal;
+    await probarPagina(function (n, bien) { if (bien) r.ok++; else r.mal++; lineas.push((bien ? '✔ ' : '✘ ') + n); });
     log.textContent = lineas.join('\n');
     res.textContent = r.ok + ' pruebas bien, ' + r.mal + ' fallaron.';
     res.className = r.mal ? 'err' : 'ok';
