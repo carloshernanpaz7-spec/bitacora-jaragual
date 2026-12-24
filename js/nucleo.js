@@ -111,6 +111,9 @@ var J = (function () {
     c.i.focus();
   };
 
+  /** Corre f(pin) solo si Carlos ya puso su PIN desde que abrió la app. No pregunta nada. */
+  J.siAdmin = function (f) { if (pinAdmin && J.enLinea()) f(pinAdmin); };
+
   /* ---------- segunda base: datos e imágenes. La cola sigue en la suya, intacta ---------- */
   var db;
   function abrir() {
@@ -146,7 +149,7 @@ var J = (function () {
     throw Object.assign(new Error(t), { admin: r && r.admin });
   };
 
-  var VACIOS = ['Sistemas', 'Tareas', 'Cultivos', 'Cosechas', 'Sectores', 'Plantas', 'Metas', 'Sensores', 'Mediciones', 'Novedades', 'Clima', 'Fotos'];
+  var VACIOS = ['Sistemas', 'Tareas', 'Cultivos', 'Cosechas', 'Sectores', 'Plantas', 'Metas', 'Sensores', 'Mediciones', 'Novedades', 'Clima', 'Fotos', 'Consultas', 'Hallazgos', 'Conclusiones'];
   J.t = function (tabla) { return ((J.datos && J.datos[tabla]) || []).filter(function (f) { return f.Estado !== 'Archivado'; }); };
   J.uno = function (tabla, id) { return J.t(tabla).filter(function (f) { return f.ID === id; })[0] || null; };
 

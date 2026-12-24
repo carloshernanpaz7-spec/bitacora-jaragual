@@ -88,6 +88,8 @@
     $('ajustes').showModal();
   });
   $('ajCopiar').addEventListener('click', async function () { try { await navigator.clipboard.writeText(config.url); msg('ajMsg', 'Dirección copiada.', 'ok'); } catch (e) { $('ajUrl').textContent = config.url; msg('ajMsg', 'Mantén el dedo sobre la dirección para copiarla.'); } });
+  $('ajClaude').addEventListener('click', J.ajustesClaude);
+  $('preguntarBitacora').addEventListener('click', function () { J.preguntar('Bitácora'); });
   $('ajCerrar').addEventListener('click', function () { $('ajustes').close(); });
   $('ajCambiar').addEventListener('click', function () { $('ajustes').close(); mostrarSetup(); });
   $('ajCompartir').addEventListener('click', async function () {
@@ -168,7 +170,7 @@
       var t = ev.error === 'not-allowed' || ev.error === 'service-not-allowed' ? 'No hay permiso para usar el micrófono. Revisa los permisos del navegador.' :
         ev.error === 'network' ? 'Sin señal para dictar. Escribe aquí; se enviará cuando vuelva la señal.' : 'El dictado se detuvo. Toca el micrófono otra vez.';
       if (dictado) dictado.activo = false;
-      msg('msgEnviar', t, 'err');
+      if (J.msgDictado) J.msgDictado(t, 'err'); else msg('msgEnviar', t, 'err');
     };
     rec.onend = function () {
       if (!dictado || dictado.rec !== rec) return;
@@ -193,6 +195,7 @@
     if (b.id === 'mic') $('micTxt').textContent = 'Toca para dictar';
     dictado = null; guardarBorrador();
   }
+  J.puedeDictar = function () { return puedeDictar && enLinea(); }; J.detenerDictado = function () { detenerDictado(); };
   $('mic').addEventListener('click', function () { iniciarDictado($('relato'), $('mic'), $('partial')); });
   $('relato').addEventListener('keydown', function () { if (dictado && dictado.destino === $('relato')) detenerDictado(); });
   document.addEventListener('click', function (ev) {

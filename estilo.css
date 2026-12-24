@@ -156,3 +156,8 @@ dialog.ver .cerrar{position:absolute;right:8px;top:calc(8px + env(safe-area-inse
 .nov{border-bottom:1px solid var(--line);padding:0 0 18px}.nov:last-child{border:0}.nov p{margin:6px 0 0}
 .accesos a>span:last-child,.fila>*{min-width:0;overflow-wrap:break-word}
 @media (max-width:375px){.accesos .foto,.accesos .sinfoto{width:54px;height:54px}.accesos a{gap:8px}}
+
+/* Claude */
+.partes b{display:inline}.partes p{margin:6px 0 0;overflow-wrap:break-word}.partes p:first-child{margin-top:0}.ligas{display:flex;flex-wrap:wrap;gap:0 18px}.ligas .enlace{color:var(--leaf)}
+.estado{font-weight:600}.estado.mal{color:var(--err)}.campo>.mic.peq{margin-top:8px}
+#preguntarBitacora{margin-bottom:12px}

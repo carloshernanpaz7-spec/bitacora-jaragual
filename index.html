@@ -128,6 +128,7 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
   <div id="avisoProcesador" class="aviso rojo" role="alert" hidden></div>
   <div id="pestanas"></div>
   <div id="tabRegistros">
+    <button class="btn alt" id="preguntarBitacora" type="button">Preguntar a Claude</button>
     <div id="filtro"></div>
     <ul class="list" id="ultimos"><li class="empty">Cargando…</li></ul>
     <button class="btn alt" id="verMas" type="button" hidden>Ver más</button>
@@ -190,6 +191,7 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
   <button class="btn alt" id="ajCopiar" type="button">Copiar dirección</button>
   <a class="btn alt" id="ajHoja" target="_blank" rel="noopener" hidden>Abrir la hoja</a>
   <a class="btn alt" id="ajFotos" target="_blank" rel="noopener" hidden>Abrir las fotos en Drive</a>
+  <button class="btn alt" id="ajClaude" type="button">Claude: topes y consumo</button>
   <button class="btn alt" id="ajCompartir" type="button">Compartir enlace de configuración</button>
   <p class="small">Mándalo por WhatsApp a quien vaya a usar la app: al abrirlo, su teléfono queda configurado. Lleva el PIN: no lo publiques.</p>
   <div class="link" id="ajEnlace" hidden></div>
@@ -212,6 +214,7 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
 <script src="js/arduino.js"></script>
 <script src="js/sensores.js"></script>
 <script src="js/clima.js"></script>
+<script src="js/preguntar.js"></script>
 <script src="js/ideas.js"></script>
 <script src="js/bitacora.js"></script>
 </body>

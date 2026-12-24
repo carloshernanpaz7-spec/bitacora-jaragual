@@ -56,8 +56,9 @@
   }
 
   /* ---------- tareas ---------- */
-  J.nuevaTarea = function (sis, t) {
-    var a = J.campo('Qué hay que hacer', {}, t && t['Título']), b = J.campo('Por qué (opcional)', { tag: 'textarea', rows: 2 }, t && t['Por qué']);
+  J.nuevaTarea = function (sis, t, ini) { // ini: lo que ya viene escrito en una tarea nueva
+    ini = t || ini;
+    var a = J.campo('Qué hay que hacer', {}, ini && ini['Título']), b = J.campo('Por qué (opcional)', { tag: 'textarea', rows: 2 }, ini && ini['Por qué']);
     var c = J.lista('Sistema', [['', 'Ninguno']].concat(J.t('Sistemas').map(function (s) { return [s.ID, s.Nombre]; })), (t && t.Sistema) || sis || '');
     var h = J.hoja(t ? 'Cambiar tarea' : 'Nueva tarea', [a, b, c, J.boton('Guardar', function () {
       if (!a.i.value.trim()) { h.msg('Escribe qué hay que hacer.', 'err'); return; }
@@ -157,6 +158,7 @@
       ab ? el('div', { style: 'padding-bottom:12px' }, [cuatro(s), el('a', { class: 'volver', href: '#/' + rutaDe(s), text: 'Abrir', style: 'font-weight:700' })]) : null]);
     })));
     m.appendChild(J.boton(l.length ? 'Nuevo sistema' : 'Crear el primer sistema', function () { J.ir('sistemas/nuevo'); }, 'sol'));
+    m.appendChild(J.botonPreguntar('Sistemas'));
   } });
 
   /* ---------- crear y editar ---------- */
@@ -215,7 +217,9 @@
     if (s.Tipo === 'Lombrices') { m.appendChild(portada(s, fotos)); m.appendChild(comidas()); }
     if (s.ID === 'invernadero') m.appendChild(el('a', { class: 'btn', href: '#/invernadero', text: 'Ver el plano' }));
     m.appendChild(el('div', { class: 'caja' }, [el('b', { text: 'Último dato' }), el('div', { text: J.ultimoDato(s.ID) || 'Sin medidas todavía' }), el('b', { text: 'Sigue', style: 'margin-top:8px' }), el('div', { text: t.length ? t[0]['Título'] : 'Nada pendiente' })]));
+    var con = J.conclusion(s.ID); if (con) m.appendChild(con);
     m.appendChild(cuatro(s));
+    m.appendChild(J.botonPreguntar('Sistemas', s.ID));
     if (t.length) m.appendChild(el('section', {}, [J.h2('Lo que toca')].concat(t.map(J.itemTarea))));
     J.medidas(s).forEach(function (x) {
       var g = graficaMedida(s, x), l = J.mediciones(s.ID, x.n);

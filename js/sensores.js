@@ -26,7 +26,7 @@
   J.pantalla('datos', { titulo: 'Datos', pintar: function (c, p) {
     var l = J.t('Sensores'), s = J.uno('Sensores', p[0]) || l[0], m = el('main', {});
     c.appendChild(J.cabeza('Datos', 'Lo que midan los sensores', '')); c.appendChild(m);
-    if (!s) { m.appendChild(el('div', { class: 'vacio', style: 'min-height:260px;border-style:solid;border-width:0 0 2px 2px;border-radius:0;background:repeating-linear-gradient(to bottom,var(--line) 0 1px,transparent 1px 52px)' }, [el('div', { class: 'vt', style: 'background:var(--bg);padding:4px 10px', text: 'Sin sensor todavía' }), J.boton('Conectar un sensor', function () { J.ir('sensor'); }, 'peq')])); return; }
+    if (!s) { m.appendChild(el('div', { class: 'vacio', style: 'min-height:260px;border-style:solid;border-width:0 0 2px 2px;border-radius:0;background:repeating-linear-gradient(to bottom,var(--line) 0 1px,transparent 1px 52px)' }, [el('div', { class: 'vt', style: 'background:var(--bg);padding:4px 10px', text: 'Sin sensor todavía' }), J.boton('Conectar un sensor', function () { J.ir('sensor'); }, 'peq')])); m.appendChild(J.botonPreguntar('Datos')); return; }
     if (l.length > 1) m.appendChild(J.opciones(l.map(function (x) { return [x.ID, x.Nombre]; }), s.ID, function (v) { location.replace('#/datos/' + v); }, { class: 'ops c2' }));
     var e = J.estadoSensor(s), cs = J.canales(s);
     m.appendChild(el('div', {}, [el('div', { class: 'titulo', style: 'font-size:34px', text: s.Nombre }), el('div', { class: 'gris', text: cs.map(function (x) { return x.n + (x.p ? ': ' + x.p : ''); }).join(', ') + '. Cada ' + s['Cada cuántos min'] + ' min.' }), el('div', { style: 'font-weight:600' + (e[1] ? ';color:var(--err)' : ''), text: e[0] })]));
@@ -45,6 +45,7 @@
     if (faltan.length) { var tot = faltan[0].datos.de || faltan.length; m.appendChild(el('div', { class: 'caja sol' }, [el('b', { text: 'Subiendo el archivo: ' + (tot - faltan.length) + ' de ' + tot + ' partes' }), el('div', { class: 'prog' }, [el('i', { style: 'width:' + (tot - faltan.length) / tot * 100 + '%' })]), J.boton('Continuar', function () { J.enviar(true); }, 'peq')])); }
     if (s.Equipo === 'memoria' && s['Última señal']) m.appendChild(J.boton('Subir archivo .CSV', function () { J.subirCsv(s); }));
     m.appendChild(el('div', { class: 'dos' }, [el('a', { class: 'btn alt', href: '#/programa/' + s.ID, text: 'Programación' }), el('a', { class: 'btn alt', href: '#/sensor', text: 'Conectar otro' })]));
+    m.appendChild(J.botonPreguntar('Datos', s.Sistema));
   } });
 
   /* ---------- archivo de la microSD ---------- */
