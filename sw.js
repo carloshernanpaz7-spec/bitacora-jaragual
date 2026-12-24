@@ -5,7 +5,7 @@ importScripts('js/cola.js');
 var VERSION = 'bj-v2';
 var APP = ['index.html', 'estilo.css', 'manifest.webmanifest',
   'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png', 'icons/apple-touch-icon.png']
-  .concat(['cola', 'nucleo', 'inicio', 'bitacora']
+  .concat(['cola', 'nucleo', 'tipos', 'inicio', 'sistemas', 'bitacora']
     .map(function (n) { return 'js/' + n + '.js'; }));
 
 self.addEventListener('install', function (e) {
