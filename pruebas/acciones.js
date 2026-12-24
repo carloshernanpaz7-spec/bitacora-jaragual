@@ -162,8 +162,48 @@ function probarAcciones(log) {
   igual('llenado: lo dudoso queda por confirmar', filas('Cosechas')[2].Estado, 'por confirmar');
   igual('llenado: solo falta la que no se guardó', p('llenado').filas.length, 1);
 
+  /* Claude: preguntas, hallazgos y conclusiones */
+  SIM.reiniciar(SIM.BITACORA); configurar();
+  var antes = JSON.stringify([filas('Mediciones'), filas('Metas'), filas('Fotos'), SIM.hoja('Bitácora 2026 en adelante').getRange(4, 1, 3, 8).getValues()]);
+  function pr(id, x) { return p('ia_preguntar', Object.assign({ id: id, pantalla: 'Sistemas', sistema: 'compost', pregunta: '¿Cómo va la pila?', pinAdmin: ADM }, x)); }
+  var enc3 = { Consultas: 'ID,Fecha,Pantalla,Sistema,Pregunta,Estado,Respuesta,Enlaces,Basado en,Terminada', Hallazgos: 'ID,Fecha,Tipo,Sistema,Qué vio,Basado en,Qué hacer,Seguridad,Estado,Motivo', Conclusiones: 'Sistema,Texto,Basado en,Fecha' };
+  igual('configurar crea las tres pestañas', ['Consultas', 'Hallazgos', 'Conclusiones'].map(function (n) { return SIM.hoja(n).getRange(1, 1, 1, enc3[n].split(',').length).getValues()[0].join() === enc3[n]; }), [true, true, true]);
+  igual('preguntar pide PIN de Carlos', [p('ia_preguntar', { id: 'con-0001', pregunta: 'hola qué tal' }).admin, p('ia_ver').admin, p('ia_topes', { revisiones: 9, preguntas: 9 }).admin], [false, false, false]);
+  igual('pregunta en espera', [pr('con-0001').ok, filas('Consultas')[0].Estado], [true, 'en espera']);
+  igual('el mismo pedido no se repite', [pr('con-0001').duplicada, pr('con-0002', { pregunta: '¿como va la PILA?' }).id, filas('Consultas').length], [true, 'con-0001', 1]);
+  pr('con-0003', { sistema: 'lombrices' });
+  igual('mirar no toma nada', [p('ia_pendientes').esperando, filas('Consultas')[0].Estado], [2, 'en espera']);
+  igual('se toma de a una', [p('ia_pendientes', { tomar: true }).consulta.ID, filas('Consultas').map(function (x) { return x.Estado; })], ['con-0001', ['trabajando', 'en espera']]);
+  igual('si el computador se apagó a la mitad, la pregunta vuelve', p('ia_pendientes', { tomar: true }).consulta.ID, 'con-0001');
+  igual('límite del plan: vuelve a esperar con aviso', [p('ia_resultado', { id: 'con-0001', estado: 'en espera', aviso: 'Límite' }).ok, filas('Consultas')[0].Estado, p('ia_ver', { pinAdmin: ADM }).aviso], [true, 'en espera', 'Límite']);
+  p('ia_pendientes', { tomar: true });
+  p('ia_resultado', { id: 'con-0001', estado: 'listo', respuesta: '=SUMA(1) <b>x</b>', enlaces: ['https://www.cenicafe.org/a', 'javascript:alert(1)'], basado: '#2.1' });
+  igual('respuesta por aprobar, sin fórmula ni enlace raro', [filas('Consultas')[0].Estado, filas('Consultas')[0].Respuesta, filas('Consultas')[0].Enlaces], ['por aprobar', '=SUMA(1) <b>x</b>', 'https://www.cenicafe.org/a']);
+  igual('repetir el resultado no la cambia', [p('ia_resultado', { id: 'con-0001', estado: 'falló' }).omitida, filas('Consultas')[0].Estado], [true, 'por aprobar']);
+  igual('nadie la ve sin aprobar', [p('datos').Consultas.length, p('datos').ia], [0, { esperando: 1, porAprobar: 1 }]);
+  igual('no se aprueba lo que no tiene respuesta', p('decidir', { tabla: 'Consultas', id: 'con-0003', estado: 'aprobada', pinAdmin: ADM }).ok, false);
+  p('decidir', { tabla: 'Consultas', id: 'con-0001', estado: 'aprobada', tarea: 'Medir la pila', pinAdmin: ADM });
+  d = p('datos'); igual('aprobada: la ven todos y queda la tarea', [d.Consultas.length, d.Tareas.filter(function (x) { return x['Título'] === 'Medir la pila'; })[0].Sistema], [1, 'compost']);
+  p('ia_pendientes', { tomar: true }); p('ia_resultado', { id: 'con-0003', estado: 'falló', respuesta: 'No se pudo' });
+  igual('una que falló se reintenta', [pr('', { reintentar: 'con-0003' }).ok, filas('Consultas')[1].Estado], [true, 'en espera']);
+  igual('topes', [p('ia_topes', { revisiones: 1, preguntas: 3, pinAdmin: ADM }).topes, p('ia_topes', { revisiones: -1, preguntas: 3, pinAdmin: ADM }).ok, pr('con-0004', { pregunta: 'otra cosa' }).ok, filas('Consultas').length], [{ revisiones: 1, preguntas: 3 }, false, false, 2]);
+  p('ia_topes', { revisiones: 1, preguntas: 0, pinAdmin: ADM }); igual('con 0 se apaga', /apagadas/.test(pr('con-0005', { pregunta: 'otra cosa' }).error), true);
+  var ha = { tipo: 'falta un dato', sistema: 'compost', que_vio: 'No hay volteo anotado', basado: '#1.1 (2026-11-28)', que_hacer: 'Anotarlo', seguridad: 'media' }, co2 = { sistema: 'compost', texto: 'Cómo va: bien', basado: '#1.1' };
+  igual('revisión: hallazgo por aprobar y conclusión', p('ia_revision_subir', { hallazgos: [ha, Object.assign({}, ha, { tipo: 'orden' }), Object.assign({}, ha, { que_vio: 'Otro', basado: '' })], conclusiones: [co2, { sistema: 'no-existe', texto: 'x' }] }), { ok: true, hallazgos: 1, conclusiones: 1 });
+  p('ia_revision_subir', { hallazgos: [ha], conclusiones: [Object.assign({}, co2, { texto: 'Cómo va: mejor' })] });
+  igual('no se duplican; la conclusión se rehace', [filas('Hallazgos').length, filas('Conclusiones').length, filas('Conclusiones')[0].Texto], [1, 1, 'Cómo va: mejor']);
+  p('decidir', { tabla: 'Hallazgos', id: filas('Hallazgos')[0].ID, estado: 'descartada', motivo: 'Ya se hizo', pinAdmin: ADM });
+  igual('descartado con motivo; no se ve, pero Claude lo sabe', [filas('Hallazgos')[0].Estado, p('datos').Hallazgos.length, p('ia_contexto').Hallazgos[0].Motivo], ['descartado', 0, 'Ya se hizo']);
+  p('ia_uso', { uso: { tipo: 'pregunta', tokensEntrada: 1200, tokensSalida: 300, costo: 0.01 } }); p('ia_uso', { uso: { tipo: 'pregunta', tokensEntrada: 800, tokensSalida: 200 } });
+  igual('consumo del mes por tipo', p('ia_ver', { pinAdmin: ADM }).uso, [{ tipo: 'pregunta', llamadas: 2, entrada: 2000, salida: 500 }]);
+  SIM.S.props.IA_LATIDO = String(Date.now() - 20 * 60000); igual('minutos sin saber del computador', p('ia_ver', { pinAdmin: ADM }).minutos, 20);
+  p('pronostico'); p('foto_subir', {});
+  var cx = p('ia_contexto'), tx = JSON.stringify(cx);
+  igual('contexto: registros y sin PIN, coordenadas, Drive ni quién registra', [cx.registros.length, /123456|654321|FINCA_|drive\.google|docs\.google|"registra"|"estaban"|Polígono/i.test(tx)], [3, false]);
+  igual('nada de esto cambia registros, medidas, fotos ni metas', JSON.stringify([filas('Mediciones'), filas('Metas'), filas('Fotos'), SIM.hoja('Bitácora 2026 en adelante').getRange(4, 1, 3, 8).getValues()]) === antes, true);
+
   SIM.reiniciar([]); configurar();
-  igual('con la bitácora vacía todo responde', ['datos', 'registros', 'leer', 'pendientes', 'llenado'].map(function (a) { return p(a).ok; }), [true, true, true, true, true]);
+  igual('con la bitácora vacía todo responde', ['datos', 'registros', 'leer', 'pendientes', 'llenado', 'ia_pendientes', 'ia_contexto'].map(function (a) { return p(a).ok; }), [true, true, true, true, true, true, true]);
   log('\n' + ok + ' acciones bien, ' + mal + ' fallaron.');
   return { ok: ok, mal: mal };
 }

@@ -1,7 +1,7 @@
 /* Recorre la app de verdad (app.html) contra la hoja simulada.
    En la consola:  await import('./recorrido.js'); await revisarPantallas(); await flujos(); */
 window.espera = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
-window.RUTAS = ['inicio', 'bitacora', 'bitacora/nuevo', 'sistemas', 'sistemas/nuevo', 'sistemas/editar/compost', 'sistema/invernadero', 'compost', 'lombrices', 'clima', 'cultivos', 'sectores', 'sectores/editar/cafe', 'invernadero', 'ideas', 'ideas/novedades', 'ideas/sinergia', 'datos', 'sensor', 'sensor/compost', 'programa/nada', 'fotos', 'fotos/Paisaje', 'cosecha', 'metas'];
+window.RUTAS = ['inicio', 'bitacora', 'bitacora/nuevo', 'sistemas', 'sistemas/nuevo', 'sistemas/editar/compost', 'sistema/invernadero', 'compost', 'lombrices', 'clima', 'cultivos', 'sectores', 'sectores/editar/cafe', 'invernadero', 'ideas', 'ideas/novedades', 'ideas/claude', 'ideas/sinergia', 'datos', 'sensor', 'sensor/compost', 'programa/nada', 'fotos', 'fotos/Paisaje', 'cosecha', 'metas'];
 /** Desborde a lo ancho, letra menor de 16 px, botones de menos de 44 px y textos raros. */
 window.revisarPantallas = async function (rutas) {
   var mal = [];
@@ -87,5 +87,28 @@ window.flujos = async function () {
     location.hash = '#/bitacora/nuevo'; await espera(200); var a = document.querySelector('#tabNuevo textarea'); a.value = 'Relato de prueba desde la página nueva'; a.dispatchEvent(new Event('input', { bubbles: true })); document.getElementById('enviar').click(); await espera(600); await listo();
     var b = SIM.hoja('Bandeja'), v = b.getRange(2, 1, b.getLastRow() - 1, 9).getValues(); ok('Relato en la Bandeja', v.filter(function (x) { return /página nueva/.test(x[5]); }).length === 1); location.hash = '#/bitacora'; await espera(400); ok('Relato en Registros', /Relato de prueba/.test(document.body.innerText));
   });
+  await paso('claude', async function () { await flujoClaude(ok); });
   return r;
+};
+/** Claude de punta a punta. El computador lo hace esta prueba, con respuestas inventadas. */
+window.flujoClaude = async function (ok) {
+  var pc = function (a, d) { return SIM.llamar(Object.assign({ accion: a, pin: '123456' }, d)); }, texto = function () { return document.body.innerText; }, con = function () { return tabla_('Consultas').filas; };
+  async function pin() { await espera(120); if (hoja() && /Solo Carlos/.test(hoja().innerText)) { poner('PIN de Carlos', '654321', hoja()); boton('Seguir', hoja()).click(); } await espera(400); }
+  for (var x of [['sistemas', 'Sistemas'], ['compost', 'Compost'], ['bitacora', 'Bitácora'], ['cultivos', 'Cultivos'], ['datos', 'Datos'], ['ideas', 'Ideas']]) { location.hash = '#/' + x[0]; await espera(200); var b; try { b = boton('Preguntar a Claude'); } catch (e) { b = null; } ok('Botón en ' + x[1], !!b); }
+  location.hash = '#/compost'; await espera(150); boton('Preguntar a Claude').click(); await espera(100); boton('Busca qué dicen los estudios', hoja()).click(); ok('Opción rápida', hoja().querySelector('textarea').value === 'Busca qué dicen los estudios' && /Sobre: Compost/.test(hoja().innerText));
+  boton('Preguntar', hoja()).click(); await pin(); ok('Pregunta en la hoja, con su sistema', con().length === 1 && con()[0].Sistema === 'compost' && con()[0].Estado === 'en espera');
+  location.hash = '#/ideas/claude'; await espera(200); try { boton('Mis preguntas (1)').click(); } catch (e) { /* ya las trajo */ } await pin(); for (var i = 0; i < 30 && !/esté prendido/.test(texto()); i++) await espera(100); ok('Computador apagado: lo dice', /Esperando a que el computador de Carlos esté prendido/.test(texto()));
+  var ver = async function () { location.hash = '#/ideas'; await espera(120); location.hash = '#/ideas/claude'; await espera(400); };
+  pc('ia_pendientes'); await ver(); ok('En espera', /\nEn espera\n/.test(texto())); var id = pc('ia_pendientes', { tomar: true }).consulta.ID; await ver(); ok('Trabajando', /\nTrabajando\n/.test(texto()));
+  pc('ia_resultado', { id: id, estado: 'listo', respuesta: 'Lo que muestran los datos: marcó 31 °C.\n\nIdea de Claude: <img src=x onerror=window.MALO2=1>\n\nPara la próxima subida: Medir la pila', enlaces: ['https://www.cenicafe.org/a'], basado: '#2.1 (2026-12-12)' });
+  await J.leerDatos(); await ver(); ok('Lista, por aprobar', /Listo, por aprobar/.test(texto())); boton('Leer y decidir').click(); await espera(400); ok('Respuesta como texto, con su enlace', !window.MALO2 && /<img src=x/.test(hoja().innerText) && /cenicafe/.test(boton('Fuente 1', hoja()).href)); boton('Aprobar', hoja()).click(); await espera(400); hoja().close(); await J.leerDatos(); await espera(200);
+  ok('Aprobada: sale en Respuestas', /Respuestas/.test(texto())); [].filter.call(document.querySelectorAll('button'), function (z) { return z.textContent === 'Volver tarea'; }).pop().click(); await espera(100); ok('Se vuelve tarea', hoja().querySelector('input').value === 'Medir la pila'); boton('Guardar', hoja()).click(); await espera(500);
+  ok('Tarea con su sistema', tabla_('Tareas').filas.some(function (t) { return t['Título'] === 'Medir la pila' && t.Sistema === 'compost'; }));
+  pc('ia_revision_subir', { hallazgos: [{ tipo: 'sugerencia', sistema: 'compost', que_vio: 'Vio algo raro', basado: '#1.1 (2026-11-28)', que_hacer: 'Revisar', seguridad: 'media' }], conclusiones: [{ sistema: 'compost', texto: 'Cómo va: tibia\nFalta: otra medida', basado: '#2.1 (2026-12-12)' }] });
+  await J.leerDatos(); await espera(200); ok('Hallazgo sin aprobar no se ve', !/Vio algo raro/.test(texto())); boton('Por aprobar (1)').click(); await espera(400); poner('Si lo descartas', 'Ya se sabe', hoja()); boton('Descartar', hoja()).click(); await espera(300); hoja().close();
+  ok('Descartado con motivo', tabla_('Hallazgos').filas[0].Motivo === 'Ya se sabe'); location.hash = '#/compost'; await espera(200); ok('Conclusión en la ficha', /Cómo va: tibia/.test(texto()) && /Según Claude/.test(texto()));
+  Object.defineProperty(navigator, 'onLine', { get: function () { return !window.SIN_RED; }, configurable: true }); window.SIN_RED = true;
+  boton('Preguntar a Claude').click(); await espera(100); hoja().querySelector('textarea').value = 'Pregunta sin señal'; boton('Preguntar', hoja()).click(); await espera(200); ok('Sin señal queda en el teléfono', con().length === 1 && J.lsGet('jg_preguntas', []).length === 1);
+  location.hash = '#/ideas/claude'; await espera(200); ok('Sin señal se ve en Sin enviar', /Sin enviar/i.test(texto()) && /Pregunta sin señal/.test(texto())); window.SIN_RED = false; dispatchEvent(new Event('online')); await espera(2300); ok('Al volver la señal sale sola, una vez', con().length === 2 && !J.lsGet('jg_preguntas', []).length); delete navigator.onLine;
+  J.ajustesClaude(); await pin(); poner('Preguntas por día', '5', hoja()); boton('Guardar', hoja()).click(); await espera(200); ok('Topes en Ajustes', SIM.S.props.IA_TOPE_PREG === '5'); hoja().close();
 };
