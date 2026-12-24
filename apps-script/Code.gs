@@ -788,6 +788,7 @@ function resultadosDeTexto(texto, ids) {
      PIN_ADMIN               solo Carlos: aprobar, sensores y borrar.
      FINCA_LAT, FINCA_LON    coordenadas para el pronóstico.
      RAIZ_ID, FOTOS_ID       carpetas de Drive (configurar las encuentra solas).
+     IA_TOPE_REV, IA_TOPE_PREG  topes por día de Claude. Se cambian en Ajustes; 0 lo apaga.
    Las filas se buscan por ID (primera columna) y las columnas por encabezado.
    =================================================================== */
 
@@ -805,6 +806,9 @@ const TABLAS = {
   'Fotos': ['ID', 'Carpeta', 'ID en Drive', 'ID miniatura', 'Fecha de la foto', 'Subida por', 'Sistema', 'Descripción', 'Estado'],
   'Sensores': ['ID', 'Nombre', 'Sistema', 'Equipo', 'Canales', 'Cada cuántos min', 'Última señal', 'Estado'],
   'Operaciones': ['ID', 'Fecha', 'Acción'],
+  'Consultas': ['ID', 'Fecha', 'Pantalla', 'Sistema', 'Pregunta', 'Estado', 'Respuesta', 'Enlaces', 'Basado en', 'Terminada'],
+  'Hallazgos': ['ID', 'Fecha', 'Tipo', 'Sistema', 'Qué vio', 'Basado en', 'Qué hacer', 'Seguridad', 'Estado', 'Motivo'],
+  'Conclusiones': ['Sistema', 'Texto', 'Basado en', 'Fecha'],
 };
 /** Tablas que la app puede llenar con "guardar" y las columnas que acepta. */
 const EDITABLES = ['Sistemas', 'Mediciones', 'Tareas', 'Cultivos', 'Cosechas', 'Sectores', 'Plantas', 'Metas'];
@@ -1072,6 +1076,14 @@ const ACCIONES = {
   por_aprobar: function (d) { exigirAdmin_(d); return accionPorAprobar_(); },
   decidir: function (d) { exigirAdmin_(d); return accionDecidir_(d); },
   llenado: function () { return accionLlenado_(); },
+  ia_preguntar: function (d) { exigirAdmin_(d); return accionIaPreguntar_(d); },
+  ia_ver: function (d) { exigirAdmin_(d); return accionIaVer_(); },
+  ia_topes: function (d) { exigirAdmin_(d); return accionIaTopes_(d); },
+  ia_pendientes: function (d) { return accionIaPendientes_(d); },
+  ia_contexto: function () { return accionIaContexto_(); },
+  ia_resultado: function (d) { return accionIaResultado_(d); },
+  ia_revision_subir: function (d) { return accionIaRevisionSubir_(d); },
+  ia_uso: function (d) { return accionIaUso_(d); },
   extraidos: function (d) { return { ok: true, directas: conLock_(function () { return aplicarDirectas_(d.directas || []); }) }; },
 };
 
@@ -1084,6 +1096,11 @@ function accionDatos_(d) {
   r.Mediciones = vivas_('Mediciones').slice(-1500).map(sinFila_);
   r.Novedades = vivas_('Novedades').filter(function (n) { return n.Estado === 'aprobada'; }).slice(-60).map(sinFila_);
   r.Clima = vivas_('Clima').filter(function (n) { return n.Estado === 'aprobada'; }).map(sinFila_);
+  const con = vivas_('Consultas'), hal = vivas_('Hallazgos'); // lo que falta por aprobar solo sale con el PIN de Carlos
+  r.Consultas = con.filter(function (x) { return x.Estado === 'aprobada'; }).slice(-30).map(sinFila_);
+  r.Hallazgos = hal.filter(function (x) { return x.Estado === 'aprobado'; }).slice(-30).map(sinFila_);
+  r.Conclusiones = tabla_('Conclusiones').filas.map(sinFila_);
+  r.ia = { esperando: con.filter(iaEspera_).length, porAprobar: con.concat(hal).filter(function (x) { return x.Estado === 'por aprobar'; }).length };
   r.Fotos = vivas_('Fotos').filter(function (f) { return f.Estado !== 'Falta en Drive'; }).map(function (f) {
     return sinFila_({ ID: f.ID, Carpeta: f.Carpeta, 'Fecha de la foto': f['Fecha de la foto'], 'Subida por': f['Subida por'], Sistema: f.Sistema, 'Descripción': f['Descripción'] });
   });
@@ -1095,19 +1112,25 @@ function accionDatos_(d) {
   return r;
 }
 
-function accionRegistros_(d) {
+/** Registros de la bitácora, del más nuevo al más viejo. */
+function registros_(registra) {
   const ss = SpreadsheetApp.getActive(), h = ss.getSheetByName(CFG.BITACORA), zona = ss.getSpreadsheetTimeZone();
-  if (!h || h.getLastRow() < CFG.FILA_DATOS) return { ok: true, total: 0, registros: [] };
+  if (!h || h.getLastRow() < CFG.FILA_DATOS) return [];
   let v = h.getRange(CFG.FILA_DATOS, 1, h.getLastRow() - CFG.FILA_DATOS + 1, 8).getValues()
     .map(function (r, i) { return { r: r, i: i, p: parseVisita(r[0]) }; }).filter(function (x) { return x.r[0] || x.r[4]; });
-  if (d.registra) v = v.filter(function (x) { return String(x.r[2]).indexOf(String(d.registra)) >= 0; });
+  if (registra) v = v.filter(function (x) { return String(x.r[2]).indexOf(String(registra)) >= 0; });
   v.sort(function (a, b) { return a.p && b.p ? (b.p.n - a.p.n) || (b.p.k - a.p.k) : b.i - a.i; });
-  const desde = Math.max(0, +d.desde || 0), cuantos = Math.min(50, Math.max(1, +d.cuantos || 20));
-  return { ok: true, total: v.length, desde: desde, registros: v.slice(desde, desde + cuantos).map(function (x) {
+  return v.map(function (x) {
     const r = x.r;
     return { visita: String(r[0]), fecha: normFecha(r[1], zona) || String(r[1]), registra: String(r[2]), estaban: String(r[3]),
       hecho: String(r[4]), compras: String(r[5]), cosecha: String(r[6]), observaciones: String(r[7]) };
-  }) };
+  });
+}
+function accionRegistros_(d) {
+  const v = registros_(d.registra);
+  if (!v.length) return { ok: true, total: 0, registros: [] };
+  const desde = Math.max(0, +d.desde || 0), cuantos = Math.min(50, Math.max(1, +d.cuantos || 20));
+  return { ok: true, total: v.length, desde: desde, registros: v.slice(desde, desde + cuantos) };
 }
 
 /* ---------- escritura general ---------- */
@@ -1151,7 +1174,7 @@ function accionAvance_(d) {
 /** Borrar = marcar "Archivado" (y mover la foto a la papelera de Drive). */
 function accionArchivar_(d) {
   const tabla = String(d.tabla);
-  if (EDITABLES.concat(['Fotos', 'Sensores', 'Novedades']).indexOf(tabla) < 0) throw new Error('No se puede borrar de ' + tabla);
+  if (EDITABLES.concat(['Fotos', 'Sensores', 'Novedades', 'Consultas', 'Hallazgos']).indexOf(tabla) < 0) throw new Error('No se puede borrar de ' + tabla);
   return conLock_(function () {
     const t = tabla_(tabla), f = t.buscar(String(d.id));
     if (!f) return { ok: true };
@@ -1536,21 +1559,168 @@ function accionNovedadesSubir_(d) {
 }
 function accionPorAprobar_() {
   const f = function (n) { return tabla_(n).filas.filter(function (x) { return x.Estado === 'por aprobar'; }).map(sinFila_); };
-  return { ok: true, Novedades: f('Novedades'), Clima: f('Clima') };
+  return { ok: true, Novedades: f('Novedades'), Clima: f('Clima'), Hallazgos: f('Hallazgos'), Consultas: f('Consultas') };
 }
 function accionDecidir_(d) {
   if (['aprobada', 'descartada'].indexOf(d.estado) < 0) throw new Error('Decisión inválida');
   return conLock_(function () {
-    const clima = d.tabla === 'Clima', t = tabla_(clima ? 'Clima' : 'Novedades');
+    const clima = d.tabla === 'Clima', nombre = ['Clima', 'Hallazgos', 'Consultas'].indexOf(d.tabla) >= 0 ? d.tabla : 'Novedades', t = tabla_(nombre);
     const f = t.filas.filter(function (x) { return clima ? x.Mes + '|' + x['Fecha del informe'] === d.id : x.ID === d.id; })[0];
     if (!f) throw new Error('Ya no está');
-    cambiar_(t, f, { Estado: d.estado });
+    if (nombre === 'Consultas' && ['por aprobar', 'aprobada', 'descartada'].indexOf(f.Estado) < 0) throw new Error('Esa pregunta todavía no tiene respuesta');
+    cambiar_(t, f, nombre === 'Hallazgos' ? { Estado: d.estado === 'aprobada' ? 'aprobado' : 'descartado', Motivo: String(d.motivo || '').trim().slice(0, 300) } : { Estado: d.estado });
     if (d.tarea && !clima && d.estado === 'aprobada') {
       const k = tabla_('Tareas'), id = 't-' + f.ID;
-      if (!k.buscar(id)) agregar_(k, [{ ID: id, 'Título': String(d.tarea).slice(0, 160), 'Por qué': f['Título'], 'Estado': 'Pendiente', 'Creada por': 'Carlos', 'Fecha': hoy_() }]);
+      if (!k.buscar(id)) agregar_(k, [{ ID: id, 'Título': String(d.tarea).slice(0, 160), 'Por qué': String(f['Título'] || f['Qué vio'] || f.Pregunta || '').slice(0, 400), 'Sistema': f.Sistema || '', 'Estado': 'Pendiente', 'Creada por': 'Carlos', 'Fecha': hoy_() }]);
     }
     return { ok: true };
   });
+}
+
+/* ---------- Claude: preguntas, hallazgos y conclusiones ----------
+   El programa del computador pide aquí el trabajo y deja aquí la respuesta. Nada de esto
+   cambia registros, medidas, fotos ni metas: solo escribe en Consultas, Hallazgos, Conclusiones y Uso. */
+
+const IA = { TIPOS: ['error', 'contradicción', 'falta un dato', 'sugerencia'], SEGURIDAD: ['alta', 'media', 'baja'], USOS: ['revisión', 'pregunta', 'búsqueda', 'novedades', 'clima'] };
+function iaEspera_(x) { return x.Estado === 'en espera' || x.Estado === 'trabajando'; }
+function iaTexto_(v, n) { return String(v === null || v === undefined ? '' : v).trim().slice(0, n); }
+function iaTopes_() {
+  const n = function (k, def) { const v = num_(props_().getProperty(k)); return v === '' ? def : v; };
+  return { revisiones: n('IA_TOPE_REV', 1), preguntas: n('IA_TOPE_PREG', 10) };
+}
+function accionIaTopes_(d) {
+  const r = num_(d.revisiones), p = num_(d.preguntas), mal = function (v, max) { return v === '' || v < 0 || v > max || v % 1; };
+  if (mal(r, 5)) throw new Error('Las revisiones van de 0 a 5 por día');
+  if (mal(p, 50)) throw new Error('Las preguntas van de 0 a 50 por día');
+  props_().setProperties({ IA_TOPE_REV: String(r), IA_TOPE_PREG: String(p) });
+  return { ok: true, topes: iaTopes_() };
+}
+/** Preguntas lanzadas hoy. Va aparte de la pestaña: borrar una fila no devuelve cupo. */
+function iaHoy_() { const p = String(props_().getProperty('IA_DIA') || '').split('|'); return p[0] === hoy_() ? +p[1] || 0 : 0; }
+
+/** Deja una pregunta en espera. Con {reintentar: id} vuelve a poner una que falló. */
+function accionIaPreguntar_(d) {
+  return conLock_(function () {
+    const t = tabla_('Consultas'), topes = iaTopes_(), hoy = iaHoy_();
+    const cupo = function () {
+      if (!topes.preguntas) throw new Error('Las preguntas a Claude están apagadas en Ajustes');
+      if (hoy >= topes.preguntas) throw new Error('Ya van ' + hoy + ' preguntas hoy, que es el tope. Mañana se puede otra vez, o cámbialo en Ajustes.');
+      props_().setProperty('IA_DIA', hoy_() + '|' + (hoy + 1));
+    };
+    if (d.reintentar) {
+      const v = t.buscar(String(d.reintentar));
+      if (!v || v.Estado !== 'falló') throw new Error('Esa pregunta ya no está por reintentar');
+      cupo(); cambiar_(t, v, { Estado: 'en espera', Respuesta: '', Terminada: '' });
+      return { ok: true, id: v.ID };
+    }
+    const id = idValido_(d.id), texto = iaTexto_(d.pregunta, 2000);
+    if (texto.length < 4) throw new Error('Escribe la pregunta');
+    if (t.buscar(id)) return { ok: true, id: id, duplicada: true };
+    const f = { ID: id, 'Fecha': ahora_(), 'Pantalla': iaTexto_(d.pantalla, 60), 'Sistema': iaTexto_(d.sistema, 64), 'Pregunta': texto, 'Estado': 'en espera' };
+    const igual = t.filas.filter(function (x) { return iaEspera_(x) && x.Pantalla === f.Pantalla && x.Sistema === f.Sistema && sinTildes_(x.Pregunta) === sinTildes_(texto); })[0];
+    if (igual) return { ok: true, id: igual.ID, duplicada: true };
+    cupo(); agregar_(t, [f]);
+    return { ok: true, id: id };
+  });
+}
+
+/** Lo que ve Carlos: sus preguntas con su estado, el computador, los topes y el consumo del mes. */
+function accionIaVer_() {
+  const mes = hoy_().slice(0, 7), uso = {}, h = SpreadsheetApp.getActive().getSheetByName(CFG.USO), n = h ? h.getLastRow() - 1 : 0;
+  if (n > 0) h.getRange(2, 1, n, 7).getValues().forEach(function (r) {
+    if (celda_(r[0]).slice(0, 7) !== mes) return;
+    const u = uso[r[1]] = uso[r[1]] || { tipo: String(r[1]), llamadas: 0, entrada: 0, salida: 0 };
+    u.llamadas++; u.entrada += num_(r[3]) || 0; u.salida += num_(r[4]) || 0;
+  });
+  const latido = +(props_().getProperty('IA_LATIDO') || 0);
+  return { ok: true, consultas: vivas_('Consultas').filter(function (x) { return x.Estado !== 'descartada'; }).slice(-40).map(sinFila_),
+    minutos: latido ? Math.max(0, Math.round((Date.now() - latido) / 60000)) : null, aviso: props_().getProperty('IA_AVISO') || '',
+    topes: iaTopes_(), hoy: iaHoy_(), mes: mes, uso: Object.keys(uso).map(function (k) { return uso[k]; }) };
+}
+
+function iaLatido_(d) { props_().setProperties({ IA_LATIDO: String(Date.now()), IA_AVISO: iaTexto_(d.aviso, 300) }); }
+
+/** La mira el computador cada 5 minutos. Con {tomar: true} entrega una sola pregunta y la marca "trabajando".
+ *  Solo un programa trabaja a la vez: si al tomar hay otra "trabajando", es que se cortó, y vuelve a la fila. */
+function accionIaPendientes_(d) {
+  iaLatido_(d);
+  const bandeja = SpreadsheetApp.getActive().getSheetByName(CFG.BANDEJA), nb = bandeja ? bandeja.getLastRow() - 1 : 0;
+  const r = { ok: true, topes: iaTopes_(), relatos: nb > 0 ? bandeja.getRange(2, 7, nb, 1).getValues().filter(function (x) { return x[0] === 'pendiente'; }).length : 0 };
+  if (!d.tomar) { r.esperando = tabla_('Consultas').filas.filter(iaEspera_).length; return r; }
+  return conLock_(function () {
+    const t = tabla_('Consultas'), l = t.filas.filter(iaEspera_);
+    l.forEach(function (x) { if (x.Estado === 'trabajando') cambiar_(t, x, { Estado: 'en espera' }); });
+    if (l[0]) { cambiar_(t, l[0], { Estado: 'trabajando' }); r.consulta = sinFila_(l[0]); }
+    r.esperando = l.length;
+    return r;
+  });
+}
+
+/** Lo que Claude puede leer. Sin PIN, sin coordenadas, sin enlaces de Drive y sin nombres de quién registra. */
+function accionIaContexto_() {
+  const solo = function (tabla, cols, n) {
+    return vivas_(tabla).slice(-n).map(function (f) { const o = {}; cols.forEach(function (c) { if (f[c]) o[c] = f[c]; }); return o; });
+  };
+  const desde = new Date(Date.now() - 60 * 86400000).toISOString().slice(0, 10), sensores = solo('Sensores', ['ID', 'Nombre', 'Sistema', 'Canales', 'Última señal', 'Estado'], 50), dias = [], anio = +hoy_().slice(0, 4);
+  if (sensores.length) [anio - 1, anio].forEach(function (a) {
+    if (String(a) < desde.slice(0, 4)) return;
+    const ss = archivoLecturas_(String(a), false), h = ss && ss.getSheetByName(LECT.RESUMEN), n = h ? h.getLastRow() - 1 : 0;
+    if (n > 0) h.getRange(2, 1, n, 7).getValues().forEach(function (r) { if (String(r[1]) >= desde && sensores.some(function (s) { return s.ID === r[0]; })) dias.push([String(r[0]), String(r[1]), String(r[2]), r[3], r[4], r[5]]); });
+  });
+  let pron = [];
+  try { pron = (JSON.parse(props_().getProperty('PRONOSTICO') || '{}').dias || []).filter(function (x) { return x.d >= hoy_(); }); } catch (e) { /* sin pronóstico */ }
+  return { ok: true, hoy: hoy_(),
+    registros: registros_().slice(0, 300).map(function (r) { return { visita: r.visita, fecha: r.fecha, hecho: r.hecho, compras: r.compras, cosecha: r.cosecha, observaciones: r.observaciones }; }),
+    Sistemas: solo('Sistemas', ['ID', 'Nombre', 'Tipo', 'Desde', 'Medidas', 'Estado', 'Notas'], 60),
+    Mediciones: solo('Mediciones', ['ID', 'Fecha y hora', 'Sistema', 'Medida', 'Valor', 'Unidad', 'Punto', 'Origen', 'Visita', 'Estado'], 1500),
+    Cosechas: solo('Cosechas', ['ID', 'Fecha', 'Cultivo', 'Cantidad', 'Unidad', 'Visita', 'Estado'], 500),
+    Cultivos: solo('Cultivos', ['ID', 'Nombre', 'Meses de referencia', 'Señales de cosecha', 'Meses anotados'], 80),
+    Tareas: solo('Tareas', ['ID', 'Título', 'Por qué', 'Sistema', 'Para', 'Estado'], 200).filter(function (t) { return t.Estado !== 'Hecha'; }),
+    Clima: vivas_('Clima').filter(function (c) { return c.Estado === 'aprobada'; }).slice(-6).map(function (c) { return { Mes: c.Mes, Titular: c.Titular, 'Lluvia mín %': c['Lluvia mín %'], 'Lluvia máx %': c['Lluvia máx %'], Temperatura: c.Temperatura, Recomendaciones: c.Recomendaciones }; }),
+    Novedades: vivas_('Novedades').filter(function (c) { return c.Estado === 'aprobada'; }).slice(-15).map(function (c) { return { 'Título': c['Título'], 'En la finca': c['En la finca'], Origen: c.Origen }; }),
+    Hallazgos: solo('Hallazgos', TABLAS.Hallazgos, 80), Conclusiones: tabla_('Conclusiones').filas.map(sinFila_),
+    sensores: sensores, dias: dias, pronostico: pron };
+}
+
+/** estado: "listo" (queda por aprobar), "falló", o "en espera" si se llegó al límite del plan. */
+function accionIaResultado_(d) {
+  iaLatido_(d);
+  return conLock_(function () {
+    const t = tabla_('Consultas'), f = t.buscar(String(d.id || ''));
+    if (!f || !iaEspera_(f)) return { ok: true, omitida: true };
+    if (d.estado === 'en espera') { cambiar_(t, f, { Estado: 'en espera' }); return { ok: true }; }
+    const bien = d.estado === 'listo' && iaTexto_(d.respuesta, 10);
+    cambiar_(t, f, { Estado: !bien ? 'falló' : f.Pantalla === 'Revisión' ? 'listo' : 'por aprobar', // los hallazgos de una revisión se aprueban uno por uno
+      Respuesta: iaTexto_(d.respuesta, 6000), 'Basado en': iaTexto_(d.basado, 1500), Terminada: ahora_(),
+      Enlaces: (Array.isArray(d.enlaces) ? d.enlaces : []).map(enlaceSeguro_).filter(String).slice(0, 6).join('\n') });
+    return { ok: true };
+  });
+}
+
+function accionIaRevisionSubir_(d) {
+  iaLatido_(d);
+  return conLock_(function () {
+    const t = tabla_('Hallazgos'), k = tabla_('Conclusiones'), s = contexto_().sistemas, sis = function (v) { return s.some(function (x) { return x.ID === v; }) ? v : ''; };
+    const hal = (Array.isArray(d.hallazgos) ? d.hallazgos : []).slice(0, 3).map(function (h) {
+      return { ID: 'hal-' + hash_(iaTexto_(h.que_vio, 900) + '|' + iaTexto_(h.basado, 900)).replace(/[^A-Za-z0-9]/g, '').slice(0, 20), 'Fecha': ahora_(), 'Tipo': h.tipo, 'Sistema': sis(h.sistema), 'Qué vio': iaTexto_(h.que_vio, 900),
+        'Basado en': iaTexto_(h.basado, 900), 'Qué hacer': iaTexto_(h.que_hacer, 900), 'Seguridad': IA.SEGURIDAD.indexOf(h.seguridad) >= 0 ? h.seguridad : 'baja', 'Estado': 'por aprobar' };
+    }).filter(function (h) { return IA.TIPOS.indexOf(h.Tipo) >= 0 && h['Qué vio'] && h['Basado en'] && !t.buscar(h.ID); });
+    agregar_(t, hal);
+    let con = 0;
+    (Array.isArray(d.conclusiones) ? d.conclusiones : []).slice(0, 60).forEach(function (c) {
+      const id = sis(c.sistema), f = { Texto: iaTexto_(c.texto, 1500), 'Basado en': iaTexto_(c.basado, 900), Fecha: hoy_() }, ya = k.buscar(id);
+      if (!id || !f.Texto) return;
+      if (ya) cambiar_(k, ya, f); else agregar_(k, [Object.assign({ Sistema: id }, f)]);
+      con++;
+    });
+    return { ok: true, hallazgos: hal.length, conclusiones: con };
+  });
+}
+
+function accionIaUso_(d) {
+  const u = d.uso || {}, tipo = IA.USOS.indexOf(u.tipo) >= 0 ? u.tipo : 'pregunta', n = function (v) { const x = num_(v); return x === '' ? '' : x; };
+  registrarUso_(tipo, 0, n(u.tokensEntrada), n(u.tokensSalida), n(u.costo), iaTexto_(u.resultado, 200) || 'ok');
+  return { ok: true };
 }
 
 /* ---------- datos que salen de los relatos ---------- */
