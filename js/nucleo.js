@@ -162,7 +162,7 @@ var J = (function () {
     });
     else if (it.accion === 'avance') { var m = J.uno('Metas', it.datos.meta); if (m) m.Actual = String(Math.max(0, (J.num(m.Actual) || 0) + it.datos.suma)); }
     else if (it.accion === 'carpeta_crear') { if (J.datos.carpetas.indexOf(it.datos.nombre) < 0) J.datos.carpetas.push(it.datos.nombre); }
-    else if (it.accion === 'foto_subir' && !J.datos.Fotos.some(function (f) { return f.ID === it.datos.id; })) {
+    else if (/^(foto|video)_subir$/.test(it.accion) && !J.datos.Fotos.some(function (f) { return f.ID === it.datos.id; })) {
       J.datos.Fotos.push({ ID: it.datos.id, Carpeta: it.datos.carpeta, 'Fecha de la foto': it.datos.fecha, 'Subida por': it.datos.quien, Sistema: it.datos.sistema || '', 'Descripción': it.datos.descripcion || '' });
     }
   }
@@ -220,18 +220,21 @@ var J = (function () {
   J.leerCola = async function () { try { J.cola = await BJ.colaTodos(); } catch (e) { J.cola = []; } J.pintarEstado(); };
   J.verCola = function () {
     var h, ul = el('ul', { class: 'list' });
-    var NOM = { enviar: 'Relato', guardar: 'Datos', foto_subir: 'Foto', avance: 'Avance de una meta', responder: 'Palabra confirmada', glosario: 'Palabra del glosario', carpeta_crear: 'Carpeta', programa_guardar: 'Programa' };
+    var NOM = { enviar: 'Relato', guardar: 'Datos', foto_subir: 'Foto', video_subir: 'Video', avance: 'Avance de una meta', responder: 'Palabra confirmada', glosario: 'Palabra del glosario', carpeta_crear: 'Carpeta', programa_guardar: 'Programa' };
     J.cola.forEach(function (i) {
       var f = i.datos.filas && i.datos.filas[0], det = f ? f.tabla : i.datos.carpeta || i.datos.nombre || '', err = /^Acción desconocida/.test(i.ultimoError || '') ? FALTA : i.ultimoError;
-      ul.appendChild(el('li', {}, [el('b', { text: (NOM[i.accion] || i.accion) + (det ? ': ' + det : '') }), el('div', { class: 'small', text: err ? 'El servidor respondió: ' + err : 'Espera la señal.' }),
+      ul.appendChild(el('li', {}, [el('b', { text: (NOM[i.accion] || i.accion) + (det ? ': ' + det : '') }), el('div', { class: 'small', text: err ? 'El servidor respondió: ' + err : J.avance && J.avance.clave === i.clave ? 'Va en ' + J.avance.por + ' %.' : 'Espera la señal.' }),
         err && err !== FALTA ? J.boton('Quitar de la lista', async function () { if (!confirm('Esto no se va a enviar. ¿Quitarlo?')) return; await BJ.colaQuitar(i.clave); h.cerrar(); await J.leerCola(); J.huella = ''; J.leerDatos(); }, 'alt peq') : null]));
     });
     h = J.hoja('Pendiente de enviar', [ul, J.boton('Enviar ahora', function () { h.cerrar(); J.enviar(true); })]);
   };
+  /** Un video va por partes: se muestra cuánto lleva. */
+  BJ.alAvanzar = function (it, parte) { J.avance = { clave: it.clave, por: Math.min(99, Math.round(parte * 100)) }; J.leerCola(); };
   J.pintarEstado = function () {
+    if (J.avance && !J.cola.some(function (i) { return i.clave === J.avance.clave; })) J.avance = null;
     var n = J.cola.length, a = $('avisoCola'), on = J.enLinea();
     a.hidden = !n;
-    $('avisoColaTxt').textContent = 'Pendiente de enviar (' + n + ')' + (J.cola.some(function (i) { return i.ultimoError; }) ? '. Algo no entró: toca para ver.' : '');
+    $('avisoColaTxt').textContent = 'Pendiente de enviar (' + n + ')' + (J.avance ? '. Video: ' + J.avance.por + ' %' : '') + (J.cola.some(function (i) { return i.ultimoError; }) ? '. Algo no entró: toca para ver.' : '');
     var s = $('avisoSenal'), t = '';
     if (J.viejo) t = FALTA + '. La bitácora sigue funcionando.';
     else if (J.errorDatos) t = J.errorDatos;
@@ -243,7 +246,9 @@ var J = (function () {
   /* ---------- imágenes: se piden con el PIN y se guardan en el teléfono ---------- */
   var urls = {}, espera = {}, reloj = {};
   function deB64(s) { var b = atob(s), u = new Uint8Array(b.length); for (var i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return new Blob([u], { type: 'image/jpeg' }); }
+  J.esVideo = function (id) { return String(id).indexOf('v-') === 0; };
   J.fotoUrl = async function (id, tam) {
+    if (J.esVideo(id)) tam = 'mini'; // de un video, la imagen es la miniatura
     var k = tam + ':' + id;
     if (urls[k]) return urls[k];
     var b = await J.local.leer('fotos', k);
@@ -273,6 +278,25 @@ var J = (function () {
     await Promise.all([obrero(), obrero(), obrero()]);
     if (tam === 'grande') limpiarFotos();
   }
+  /** Trae un video por partes, tres a la vez. avisa(0 a 1); sigue() falso lo detiene. */
+  J.traerVideo = async function (id, avisa, sigue) {
+    var b = await J.local.leer('fotos', 'video:' + id); if (b) return b;
+    var r = await J.pedir('video_ver', { id: id, desde: 0 }, 120000), partes = [deB64(r.parte)], n = Math.ceil(r.tam / r.paso), i = 1, van = 1;
+    avisa(van / n);
+    async function obrero() { while (i < n && sigue()) { var k = i++, x; try { x = await J.pedir('video_ver', { id: id, desde: k * r.paso }, 120000); } catch (e) { x = await J.pedir('video_ver', { id: id, desde: k * r.paso }, 120000); } partes[k] = deB64(x.parte); avisa(++van / n); } }
+    await Promise.all([obrero(), obrero(), obrero()]);
+    if (!sigue()) return null;
+    b = new Blob(partes, { type: 'video/mp4' });
+    if (b.size !== r.tam) throw new Error('El video llegó incompleto.');
+    await J.local.poner('fotos', 'video:' + id, b); J.limpiarVideos(id);
+    return b;
+  };
+  /** En el teléfono quedan los cinco últimos videos vistos o subidos y los que faltan por enviar. */
+  J.limpiarVideos = async function (id) {
+    var uso = J.lsGet('jg_usoVideos', []).filter(function (x) { return x !== id; }); uso.push(id); uso = uso.slice(-5); J.lsSet('jg_usoVideos', uso);
+    var pend = J.cola.filter(function (i) { return i.accion === 'video_subir'; }).map(function (i) { return i.datos.id; });
+    (await J.local.claves('fotos')).forEach(function (k) { if (k.indexOf('video:') === 0 && uso.concat(pend).indexOf(k.slice(6)) < 0) J.local.quitar('fotos', k); });
+  };
   async function limpiarFotos() { // las grandes que ya no caben entre las últimas 80 se vuelven a pedir si hacen falta
     var uso = J.lsGet('jg_usoFotos', []), g = (await J.local.claves('fotos')).filter(function (k) { return k.indexOf('grande:') === 0; });
     var pend = J.cola.filter(function (i) { return i.accion === 'foto_subir'; }).map(function (i) { return 'grande:' + i.datos.id; });

@@ -10,7 +10,9 @@
 
 **Medir el compost.** En Inicio toque **"Compost"**. Con el más y el menos ponga lo que marcó el termómetro. Toque si midió arriba, en el centro o abajo, y luego **"Guardar la medida"**.
 
-**Tomar una foto.** Toque **"Fotos"**, abra la carpeta, toque **"Subir fotos"** y luego **"Cámara"**.
+**Tomar una foto.** Toque **"Fotos"**, abra la carpeta, toque **"Subir fotos o videos"** y luego **"Tomar foto"**.
+
+**Grabar un video.** Igual, pero toque **"Grabar video"**. Que sea corto, de un minuto o menos. Deje la app abierta mientras sube.
 
 **Ver qué hay que hacer.** En Inicio está el cuadro **"Para la próxima subida"**. Cuando termine una tarea, tóquela y queda hecha.
 

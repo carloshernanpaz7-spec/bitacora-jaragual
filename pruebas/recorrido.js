@@ -24,6 +24,14 @@ window.revisarPantallas = async function (rutas) {
 window.boton = function (t, d) { var b = [].filter.call((d || document).querySelectorAll('button,a'), function (x) { return x.textContent.trim() === t && x.offsetParent !== null; })[0]; if (!b) throw new Error('No está el botón «' + t + '»'); return b; };
 window.poner = function (rot, v, d) { var l = [].filter.call((d || document).querySelectorAll('label'), function (x) { return x.textContent.indexOf(rot) === 0 && x.offsetParent !== null; }).pop(); if (!l) throw new Error('No está el campo «' + rot + '»'); var i = document.getElementById(l.htmlFor); i.value = v; i.dispatchEvent(new Event('input', { bubbles: true })); return i; };
 window.hoja = function () { return document.querySelector('dialog[open]'); };
+/** Un MP4 que sí se puede ver, con relleno para que pese. */
+window.videoFalso = async function (relleno) {
+  var c = document.createElement('canvas'); c.width = 320; c.height = 240; var g = c.getContext('2d'), n = 0, r = new MediaRecorder(c.captureStream(20), { mimeType: 'video/mp4' }), l = [];
+  r.ondataavailable = function (e) { l.push(e.data); }; r.start(); var t = setInterval(function () { g.fillStyle = 'hsl(' + (n += 20) + ',70%,50%)'; g.fillRect(0, 0, 320, 240); }, 50);
+  await espera(1200); clearInterval(t); await new Promise(function (s) { r.onstop = s; r.stop(); });
+  var z = new Uint8Array(relleno); new DataView(z.buffer).setUint32(0, relleno); z.set([102, 114, 101, 101], 4);
+  return new File(l.concat(z), 'finca.mp4', { type: 'video/mp4', lastModified: Date.now() });
+};
 window.fotoFalsa = async function (color, w, h, calidad, ruido) {
   var c = document.createElement('canvas'); c.width = w || 1200; c.height = h || 900; var g = c.getContext('2d'); g.fillStyle = color; g.fillRect(0, 0, c.width, c.height); g.fillStyle = '#fff'; g.fillRect(c.width * .4, c.height * .4, c.width * .2, c.height * .2);
   if (ruido) { var d = g.getImageData(0, 0, c.width, c.height); for (var i = 0; i < d.data.length; i++) if (i % 4 !== 3) d.data[i] = Math.random() * 255; g.putImageData(d, 0, 0); }
@@ -88,6 +96,17 @@ window.flujos = async function () {
     var b = SIM.hoja('Bandeja'), v = b.getRange(2, 1, b.getLastRow() - 1, 9).getValues(); ok('Relato en la Bandeja', v.filter(function (x) { return /página nueva/.test(x[5]); }).length === 1); location.hash = '#/bitacora'; await espera(400); ok('Relato en Registros', /Relato de prueba/.test(document.body.innerText));
   });
   await paso('claude', async function () { await flujoClaude(ok); });
+  await paso('videos', async function () {
+    var a = await videoFalso(5e6); ok('Video de prueba de ' + (a.size / 1e6).toFixed(0) + ' MB', a.size > 5e6);
+    var id = await J.guardarArchivo(a, { carpeta: 'Paisaje' }); location.hash = '#/fotos/Paisaje'; await espera(200); ok('Video a la vista mientras sube', !!document.querySelector('.esvideo') && /1 video/.test(document.body.innerText));
+    var antes = LLAMADAS.length; J.enviar(); for (var i = 0; i < 100 && LLAMADAS.slice(antes).indexOf('video_subir') < 0; i++) await espera(10); await J.guardar([{ tabla: 'Tareas', fila: { ID: 'tar-video', 'Título': 'Entró mientras subía', Estado: 'Pendiente' } }]); await listo(); for (i = 0; i < 60 && J.cola.length; i++) await espera(200);
+    var f = fila('Fotos', function (x) { return x.ID === id; })[0]; ok('Video entero en Drive y en la hoja', !!f && SIM.S.archivos[f['ID en Drive']].bytes.length === a.size && !J.cola.length);
+    var k = LLAMADAS.lastIndexOf('guardar'); ok('Lo demás no espera al video', LLAMADAS.indexOf('video_subir') < k && k < LLAMADAS.lastIndexOf('video_subir'));
+    await J.leerDatos(); J.repintar(); await espera(200); document.querySelector('.esvideo').click(); await espera(900); var v = hoja().querySelector('video'); ok('Se ve de una vez en el que lo subió', !!v && v.videoWidth > 0 && !v.error); hoja().close();
+    await J.local.quitar('fotos', 'video:' + id); document.querySelector('.esvideo').click(); await espera(400); boton('Ver video', hoja()).click(); for (i = 0; i < 40 && !hoja().querySelector('video'); i++) await espera(150); await espera(700);
+    v = hoja().querySelector('video'); ok('Se trae por partes y se ve en otro', !!v && v.videoWidth > 0 && !v.error); hoja().close(); location.hash = '#/cosecha'; await espera(300); ok('Cosecha lleva a los videos', !!boton('Fotos y videos'));
+    location.hash = '#/fotos/Paisaje'; await espera(150); boton('Subir fotos o videos').click(); await espera(80); ok('Deja escoger video', !!boton('Grabar video', hoja()) && !!boton('Tomar foto', hoja())); hoja().close();
+  });
   return r;
 };
 /** Claude de punta a punta. El computador lo hace esta prueba, con respuestas inventadas. */

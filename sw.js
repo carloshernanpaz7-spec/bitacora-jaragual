@@ -2,7 +2,7 @@
    Cada versión se instala entera: nunca se mezclan archivos de dos versiones. Al cambiar algo, sube VERSION. */
 importScripts('js/cola.js');
 
-var VERSION = 'bj-v3';
+var VERSION = 'bj-v4';
 var APP = ['index.html', 'estilo.css', 'manifest.webmanifest',
   'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png', 'icons/apple-touch-icon.png']
   .concat(['cola', 'nucleo', 'tipos', 'inicio', 'sistemas', 'fotos', 'cosecha', 'cultivos', 'sectores', 'metas', 'csv', 'arduino', 'sensores', 'clima', 'preguntar', 'ideas', 'bitacora']

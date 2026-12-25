@@ -234,7 +234,7 @@
     if (s.Tipo !== 'Lombrices') m.appendChild(portada(s, fotos));
   }
   function portada(s, fotos) {
-    var id = s.Foto || (fotos[0] && fotos[0].ID);
+    var f = fotos.filter(function (x) { return !J.esVideo(x.ID); })[0] || fotos[0], id = s.Foto || (f && f.ID);
     if (!id) return J.vacio('', 'Subir la primera foto', function () { J.subirFotos({ sistema: s.ID, carpeta: s.Nombre }); }, 'alto');
     var i = J.img(id, 'grande', 'ancha', s.Nombre); i.addEventListener('click', function () { J.verFoto(id, fotos); }); return i;
   }

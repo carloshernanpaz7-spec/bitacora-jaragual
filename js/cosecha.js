@@ -26,8 +26,8 @@
   function icono() { var s = J.svg('svg', { viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': 2, 'stroke-linejoin': 'round', 'aria-hidden': 'true' }); s.appendChild(J.svg('path', { d: 'M4 8h3l2-3h6l2 3h3v11H4z' })); s.appendChild(J.svg('circle', { cx: 12, cy: 13, r: 3.5 })); return s; }
   var medir = null;
   J.pantalla('cosecha', { titulo: 'Cosecha', barra: 'fotos', pintar: function (c) {
-    var fotos = J.fotosDe(function (f) { return J.plano(f.Carpeta) === 'cosecha'; }), ids = fotos.map(function (f) { return f.ID; }), plancha = el('div', { class: 'plancha' });
-    c.appendChild(el('div', { class: 'cosecha' }, [el('header', { class: 'cab' }, [el('div', { class: 'in' }, [el('div', { class: 'cabfila' }, [el('h1', { text: 'Cosecha' }), el('a', { class: 'enlace', href: '#/fotos', text: 'Carpetas' })])])]), plancha]));
+    var fotos = J.fotosDe(function (f) { return J.plano(f.Carpeta) === 'cosecha' && !J.esVideo(f.ID); }), ids = fotos.map(function (f) { return f.ID; }), plancha = el('div', { class: 'plancha' });
+    c.appendChild(el('div', { class: 'cosecha' }, [el('header', { class: 'cab' }, [el('div', { class: 'in' }, [el('div', { class: 'cabfila' }, [el('h1', { text: 'Cosecha' }), el('a', { class: 'enlace', href: '#/fotos/Cosecha', text: 'Fotos y videos' }), el('a', { class: 'enlace', href: '#/fotos', text: 'Carpetas' })])])]), plancha]));
     function pinta() {
       J.vaciar(plancha);
       var W = plancha.clientWidth, H = plancha.clientHeight, cols = Math.max(3, Math.round(W / 98)), filas = Math.max(3, Math.round(H / 140)), pw = W / cols, ph = H / filas, az = azar(7);

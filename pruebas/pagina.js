@@ -45,6 +45,18 @@ async function probarPagina(ok) {
   igual('Foto: 1.600 y 400 px', [g.width, g.height, mi.width, mi.height], [1600, 1067, 400, 267]);
   try { await J.prepararFoto(new File(['no soy una foto'], 'x.heic')); ok('Foto dañada avisa', false); } catch (e) { ok('Foto dañada avisa', /No se pudo abrir/.test(e.message)); }
 
+  // video con ubicación (como la escriben iPhone y Android) y fecha adentro
+  var caja = function (t, c) { var b = new Uint8Array(8 + c.length); new DataView(b.buffer).setUint32(0, b.length); for (var i = 0; i < 4; i++) b[4 + i] = t.charCodeAt(i); b.set(c, 8); return b; }, tex = function (s) { return Uint8Array.from(s, function (c) { return c.charCodeAt(0); }); }, une = function (l) { var n = 0, r; l.forEach(function (x) { n += x.length; }); r = new Uint8Array(n); n = 0; l.forEach(function (x) { r.set(x, n); n += x.length; }); return r; };
+  var mv = new Uint8Array(20); new DataView(mv.buffer).setUint32(4, 2082844800 + Date.UTC(2026, 11, 12, 15, 35) / 1000);
+  var orig = une([caja('ftyp', tex('qt  0000')), caja('mdat', tex('IMAGEN+01.2345-065.4321')), caja('moov', une([caja('mvhd', mv), caja('udta', caja('\u00a9xyz', tex('\0\0\0\0+01.2345-065.4321/'))), caja('meta', tex('ISO6709 +01.2345-065.4321+0120.500/')), caja('loci', tex('LOCIBINARIO'))])), caja('uuid', tex('XMPGPSLATITUDEFALSA')), tex('cola')]);
+  var pv = await J.prepararVideo(new File([orig], 'v.mov', { lastModified: 0 })), lim = bruto.decode(await pv.video.arrayBuffer());
+  igual('Video: tipo y fecha de grabación', [pv.tipo, pv.fecha], ['video/quicktime', '2026-12-12 10:35']);
+  ok('Video: sale sin ubicación', !/XMPGPS|LOCIBINARIO|xyz|loci|uuid/.test(lim) && (lim.match(/01\.2345/g) || []).length === 1);
+  ok('Video: lo demás no se mueve', lim.length === orig.length - 4 && lim.slice(0, 47) === bruto.decode(orig.slice(0, 47)) && lim.indexOf('mvhd') === bruto.decode(orig).indexOf('mvhd'));
+  ok('Video que no abre: miniatura lisa', pv.mini.size > 500 && pv.mini.type === 'image/jpeg');
+  for (var malo of [new File(['no soy un video'], 'x.mp4'), { size: 3e8, name: 'g.mp4', slice: function () { return new Blob(); } }]) try { await J.prepararVideo(malo); ok('Video malo avisa', false); } catch (e) { ok('Video malo avisa', /No se pudo leer|máximo es 200/.test(e.message)); }
+  igual('Cuenta fotos y videos', [J.cuantos(['f-1', 'v-1', 'drv-2']), J.cuantos(['v-1', 'v-2']), J.cuantos(['f-1'])], ['2 fotos y 1 video', '2 videos', '1 foto']);
+
   // collage
   function vecinas(l, c) { return l.filter(function (x, i) { return (i % c && l[i - 1] === x) || (i >= c && l[i - c] === x); }).length; }
   [2, 3, 4, 5, 9, 24, 400].forEach(function (n) { var ids = []; for (var i = 0; i < n; i++) ids.push('f' + i); var l = J.repartir(ids, 4, 6); ok('Collage con ' + n + ': sin vecinas iguales', l.length === 24 && !vecinas(l, 4)); });

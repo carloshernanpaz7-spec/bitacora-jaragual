@@ -78,32 +78,65 @@ var BJ = (function () {
     });
   };
 
+  /* ---------- videos: van por partes y siguen donde quedaron ---------- */
+  var PARTE = 2097152;
+  function leerVideo(id) {
+    return new Promise(function (res, rej) {
+      var r = indexedDB.open('jaragual-datos', 1);
+      r.onupgradeneeded = function () { r.result.createObjectStore('datos'); r.result.createObjectStore('fotos'); };
+      r.onerror = function () { rej(r.error); };
+      r.onsuccess = function () { var d = r.result, q = d.transaction('fotos', 'readonly').objectStore('fotos').get('video:' + id); q.onsuccess = function () { d.close(); res(q.result); }; q.onerror = function () { d.close(); rej(q.error); }; };
+    });
+  }
+  function aB64(b) { return new Promise(function (res, rej) { var f = new FileReader(); f.onload = function () { res(String(f.result).split(',')[1] || ''); }; f.onerror = function () { rej(f.error); }; f.readAsDataURL(b); }); }
+  async function subirVideo(config, it, entretanto) {
+    var v = await leerVideo(it.datos.id), desde = -1, quieto = 0;
+    if (!v) return { ok: false, error: 'El video ya no está en el teléfono' };
+    for (;;) {
+      var d = Object.assign({}, it.datos, { tam: v.size, desde: Math.max(0, desde), parte: desde < 0 ? '' : await aB64(v.slice(desde, desde + PARTE)) }); // la primera solo pregunta por dónde va
+      if (desde >= 0 && desde + PARTE < v.size) delete d.mini;
+      var r = await api.llamar(config, 'video_subir', d, 180000);
+      if (!r || !r.ok || r.listo) return r;
+      if (!(r.sigue >= 0)) return { ok: false, error: 'El servidor no recibió el video' };
+      if (r.sigue <= desde && ++quieto > 4) return { ok: false, error: 'El video no avanza' };
+      desde = r.sigue;
+      if (api.alAvanzar) api.alAvanzar(it, desde / v.size);
+      await entretanto();
+    }
+  }
+
   var enviando = null;
   /** Envía todo lo que haya en la cola. Nunca borra un elemento que no confirmó el servidor. */
   api.enviarCola = function () {
     if (enviando) return enviando;
     enviando = (async function () {
       var config = await api.leerAjuste('config');
-      var items = await api.colaTodos();
-      var enviados = 0, fallidos = 0, sinRed = false;
-      for (var i = 0; i < items.length; i++) {
-        var it = items[i];
+      var enviados = 0, fallidos = 0, sinRed = false, parar = false, vistos = {};
+      function esVideo(it) { return it.accion === 'video_subir'; }
+      /** Manda lo que falte. Los videos van de últimos, y entre parte y parte sale lo que haya entrado. */
+      async function tanda(conVideos) {
+        var items = (await api.colaTodos()).filter(function (it) { return !vistos[it.clave] && (conVideos || !esVideo(it)); });
+        items.sort(function (a, b) { return esVideo(a) - esVideo(b); });
+        for (var i = 0; i < items.length && !parar; i++) if (!vistos[items[i].clave]) { vistos[items[i].clave] = 1; await uno(items[i]); }
+      }
+      async function uno(it) {
         try {
-          var r = await api.llamar(config, it.accion, it.datos, it.accion === 'foto_subir' ? 120000 : 40000);
-          if (r && r.ok) { await api.colaQuitar(it.clave); enviados++; if (api.alConfirmar) api.alConfirmar(it, r); continue; }
+          var r = esVideo(it) ? await subirVideo(config, it, function () { return tanda(false); }) : await api.llamar(config, it.accion, it.datos, it.accion === 'foto_subir' ? 120000 : 40000);
+          if (r && r.ok) { await api.colaQuitar(it.clave); enviados++; if (api.alConfirmar) api.alConfirmar(it, r); return; }
           it.intentos = (it.intentos || 0) + 1;
           it.ultimoError = (r && r.error) || 'Error desconocido';
           await api.colaPoner(it);
           fallidos++;
-          if (r && r.pin === false) break; // PIN malo: no tiene sentido seguir
+          if (r && r.pin === false) parar = true; // PIN malo: no tiene sentido seguir
         } catch (e) {
-          if (e.red || e.config) { sinRed = true; break; }
+          if (e.red || e.config) { sinRed = parar = true; return; }
           it.intentos = (it.intentos || 0) + 1;
           it.ultimoError = e.message;
           await api.colaPoner(it);
           fallidos++;
         }
       }
+      await tanda(true);
       var quedan = (await api.colaTodos()).length;
       return { enviados: enviados, fallidos: fallidos, sinRed: sinRed, quedan: quedan };
     })().finally(function () { enviando = null; });

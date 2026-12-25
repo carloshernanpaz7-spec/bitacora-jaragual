@@ -85,6 +85,30 @@ function probarAcciones(log) {
   SIM.S.archivos[dr[0]['ID en Drive']].papelera = true; revisarFotos();
   igual('la que borran en Drive deja de verse', p('datos').Fotos.length, 0);
 
+  /* videos */
+  var PV = 2097152, vb = new Uint8Array(PV * 2 + 1000); for (var iv = 0; iv < vb.length; iv++) vb[iv] = (iv * 7 + (iv >> 9)) & 255; vb.set([0, 0, 0, 16, 102, 116, 121, 112]);
+  var parte = function (a, b) { return Utilities.base64Encode(vb.subarray(a, b)); };
+  var vid = function (o) { return p('video_subir', Object.assign({ id: 'v-0001', carpeta: 'Cosecha', fecha: '2026-12-21 08:00', quien: 'Joan', tipo: 'video/mp4', tam: vb.length, desde: 0, parte: '' }, o)); };
+  igual('video: empieza en cero', vid({ mini: b64 }).sigue, 0);
+  igual('video: primera parte', vid({ parte: parte(0, PV) }).sigue, PV);
+  igual('video: parte repetida no se duplica', vid({ parte: parte(0, PV) }).sigue, PV);
+  SIM.S.fallaVideo = function () { SIM.S.fallaVideo = null; return 503; };
+  igual('video: si Drive falla, dice por dónde va', vid({ desde: PV, parte: parte(PV, PV * 2) }).sigue, PV);
+  igual('video: segunda parte', vid({ desde: PV, parte: parte(PV, PV * 2) }).sigue, PV * 2);
+  igual('video: sin la miniatura no se registra', [vid({ desde: PV * 2, parte: parte(PV * 2) }).sigue, filas('Fotos').some(function (x) { return x.ID === 'v-0001'; })], [vb.length, false]);
+  igual('video: queda listo', [vid({ desde: vb.length, mini: b64 }).listo, vid({ mini: b64 }).duplicado, 'VIDEO_v-0001' in SIM.S.props], [true, true, false]);
+  var fv = filas('Fotos').filter(function (x) { return x.ID === 'v-0001'; });
+  igual('video: una fila, con quién y carpeta', [fv.length, fv[0]['Subida por'], fv[0].Carpeta, SIM.S.archivos[fv[0]['ID en Drive']].tipo], [1, 'Joan', 'Cosecha', 'video/mp4']);
+  var v1 = p('video_ver', { id: 'v-0001', desde: 0 }), v2 = p('video_ver', { id: 'v-0001', desde: v1.paso }), junto = atob(v1.parte) + atob(v2.parte);
+  igual('video: sale igual a como entró', [v1.tam, junto.length, junto.split('').every(function (c, i) { return c.charCodeAt(0) === vb[i]; })], [vb.length, vb.length, true]);
+  igual('video: su imagen es la miniatura', p('foto_ver', { ids: ['v-0001'], tam: 'grande' }).fotos['v-0001'].length > 0, true);
+  igual('video: pide PIN', SIM.llamar({ accion: 'video_ver', pin: 'x', id: 'v-0001' }).ok, false);
+  igual('video: rechaza lo que no es', [vid({ id: 'v-0002', tipo: 'text/html', mini: b64 }).ok, vid({ id: 'f-0009' }).ok, vid({ id: 'v-0002', tam: 3e8 }).ok, vid({ id: 'v-0002', tam: 12, parte: btoa('hola a todos') }).error], [false, false, false, 'El archivo no es un video válido']);
+  SIM.S.subidas = {}; igual('video: si Drive lo olvidó, vuelve a empezar', [vid({ id: 'v-0003' }).sigue, (SIM.S.subidas = {}, vid({ id: 'v-0003', parte: parte(0, PV) }).sigue), vid({ id: 'v-0003', parte: parte(0, PV) }).sigue], [0, 0, PV]);
+  revisarFotos(); igual('video: la revisión de Drive no lo repite ni lo da por perdido', filas('Fotos').filter(function (x) { return /v-0001/.test(x.ID) && !x.Estado; }).length + filas('Fotos').filter(function (x) { return x['ID en Drive'] === fv[0]['ID en Drive'] && x.ID !== 'v-0001'; }).length, 1);
+  p('archivar', { tabla: 'Fotos', id: 'v-0001', pinAdmin: ADM });
+  igual('video borrado: a la papelera y no se ve', [SIM.S.archivos[fv[0]['ID en Drive']].papelera, p('video_ver', { id: 'v-0001', desde: 0 }).ok], [true, false]);
+
   /* sensores */
   var sn = { Nombre: 'Pila', Sistema: 'compost', Equipo: 'wifi', Canales: 'sonda_1 | °C | centro\nsonda_2 | °C | abajo', 'Cada cuántos min': '30' };
   igual('crear sensor pide PIN de Carlos', p('sensor_crear', { id: 's-1', sensor: sn }).admin, false);

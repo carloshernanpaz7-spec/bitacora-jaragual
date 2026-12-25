@@ -7,7 +7,7 @@
   }
   function plural(n, uno, varios) { return n + ' ' + (n === 1 ? uno : varios); }
   J.pantalla('inicio', { titulo: 'Inicio', nueva: false, pintar: function (c) {
-    var p = el('div', { class: 'portada' }), fotos = J.fotosDe(), paisaje = fotos.filter(function (f) { return J.plano(f.Carpeta) === 'paisaje'; })[0] || fotos[0];
+    var p = el('div', { class: 'portada' }), fotos = J.fotosDe(function (f) { return !J.esVideo(f.ID); }), paisaje = fotos.filter(function (f) { return J.plano(f.Carpeta) === 'paisaje'; })[0] || fotos[0];
     p.appendChild(paisaje ? J.img(paisaje.ID, 'grande', '', 'El Jaragual') : J.vacio('', 'Subir la primera foto', function () { J.ir('fotos/Paisaje'); }));
     p.appendChild(el('div', { class: 'pie' }, [el('h1', { text: 'El Jaragual' }), el('div', { text: 'Zona alta de Sonso, cerca de 1.620 m de altura' })]));
     c.appendChild(p);

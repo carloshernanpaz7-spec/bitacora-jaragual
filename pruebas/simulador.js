@@ -88,8 +88,19 @@ var SIM = (function () {
     ScriptApp: { AuthMode: { FULL: 'FULL' }, requireAllScopes: function () {}, getOAuthToken: function () { return 'x'; }, getProjectTriggers: function () { return S.disparadores.map(function (f) { return { getHandlerFunction: function () { return f; } }; }); }, deleteTrigger: function () {},
       newTrigger: function (f) { return { timeBased: function () { return { everyHours: function () { return { create: function () { S.disparadores.push(f); } }; } }; } }; } },
     ContentService: { MimeType: { JSON: 'json' }, createTextOutput: function (t) { return { t: t, setMimeType: function () { return this; } }; } },
-    UrlFetchApp: { fetch: function (u) {
+    UrlFetchApp: { fetch: function (u, op) {
       S.pedidos.push(u);
+      var resp = function (cod, enc, texto, bytes) { return { getResponseCode: function () { return cod; }, getHeaders: function () { return enc || {}; }, getContentText: function () { return texto || ''; }, getContent: function () { return bytes || []; } }; };
+      if (S.fallaVideo && /^https:\/\/subida\//.test(u)) { var fv = S.fallaVideo(u, op); if (fv) { if (fv === 'corte') throw new Error('se cortó'); return resp(fv); } }
+      if (u.indexOf('/upload/drive/v3/files') > 0) { var q = JSON.parse(op.payload), uri = 'https://subida/' + (++S.n); (S.subidas = S.subidas || {})[uri] = { q: q, tam: +op.headers['X-Upload-Content-Length'], b: [] }; return resp(200, { Location: uri }); }
+      if (u.indexOf('https://subida/') === 0) {
+        var x = (S.subidas || {})[u]; if (!x) return resp(404);
+        var rg = op.headers['Content-Range'].match(/^bytes (?:(\d+)-(\d+)|\*)\/(\d+)$/);
+        if (rg[1] !== undefined && +rg[1] === x.b.length) { if (+rg[2] - +rg[1] + 1 !== op.payload.length) return resp(400); for (var i = 0; i < op.payload.length; i++) x.b.push(op.payload[i]); }
+        if (x.b.length === x.tam) { x.id = x.id || nodo(x.q.name, x.q.parents[0], false, x.q.mimeType, x.b).getId(); return resp(200, {}, JSON.stringify({ id: x.id })); }
+        return resp(308, x.b.length ? { Range: 'bytes=0-' + (x.b.length - 1) } : {});
+      }
+      if (/alt=media/.test(u)) { var a = S.archivos[decodeURIComponent(u.match(/files\/([^?]+)/)[1])], z = op.headers.Range.match(/(\d+)-(\d+)/), fin = Math.min(+z[2] + 1, a.bytes.length); return resp(206, { 'Content-Range': 'bytes ' + z[1] + '-' + (fin - 1) + '/' + a.bytes.length }, '', a.bytes.slice(+z[1], fin)); }
       var ok = function (cuerpo, bytes) { return { getResponseCode: function () { return 200; }, getContentText: function () { return cuerpo; }, getBlob: function () { return new Blob_(bytes, 'image/jpeg', 'v'); } }; };
       if (S.red) { var r = S.red(u, ok); if (r) return r; }
       if (u.indexOf('api.open-meteo.com') > 0) { var h = Date.now(), d = [0, 1, 2, 3, 4, 5, 6]; return ok(JSON.stringify({ daily: { time: d.map(function (i) { return fecha(new Date(h + i * 864e5), '', 'yyyy-MM-dd'); }), temperature_2m_max: [24.1, 25, 25.3, 26, 24.8, 23.9, 24.4], temperature_2m_min: [15, 14.8, 15.2, 15.9, 15, 14.7, 15.1], precipitation_sum: [0, 0.4, 2.1, 0, 6.3, 1, 0], precipitation_probability_max: [10, 25, 48, 12, 80, 40, 15] } })); }

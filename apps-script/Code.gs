@@ -1064,6 +1064,8 @@ const ACCIONES = {
   admin: function (d) { exigirAdmin_(d); return { ok: true }; },
   foto_subir: function (d) { return accionFotoSubir_(d); },
   foto_ver: function (d) { return accionFotoVer_(d); },
+  video_subir: function (d) { return accionVideoSubir_(d); },
+  video_ver: function (d) { return accionVideoVer_(d); },
   carpeta_crear: function (d) { return accionCarpetaCrear_(d); },
   sensor_crear: function (d) { exigirAdmin_(d); return accionSensorCrear_(d); },
   sensor_clave: function (d) { exigirAdmin_(d); return accionSensorClave_(d); },
@@ -1261,12 +1263,90 @@ function accionFotoVer_(d) {
     const f = t.buscar(id);
     if (!f || f.Estado === 'Archivado') { r[id] = ''; return; }
     try {
-      const bytes = d.tam !== 'grande' ? limpiarJpeg(DriveApp.getFileById(f['ID miniatura']).getBlob().getBytes())
+      const bytes = d.tam !== 'grande' || id.indexOf('v-') === 0 ? limpiarJpeg(DriveApp.getFileById(f['ID miniatura']).getBlob().getBytes())
         : id.indexOf('drv-') === 0 ? vista_(f['ID en Drive'], 1600).bytes : limpiarJpeg(DriveApp.getFileById(f['ID en Drive']).getBlob().getBytes());
       r[id] = Utilities.base64Encode(bytes);
     } catch (e) { console.error(e); r[id] = ''; }
   });
   return { ok: true, fotos: r };
+}
+
+/* ---------- videos ----------
+   Llegan por partes: Drive guarda lo que va y VIDEO_<id> (Propiedades del script) recuerda por dónde sigue.
+   El ID empieza por "v-", y así se distinguen de las fotos en la misma pestaña. */
+const VIDEO_MAX = 209715200, VIDEO_VER = 4194304, VIDEO_TIPOS = { 'video/mp4': 'mp4', 'video/quicktime': 'mov', 'video/3gpp': '3gp' };
+
+function accionVideoSubir_(d) {
+  const id = idValido_(d.id), quien = persona_(d.quien), tam = Number(d.tam), desde = Number(d.desde), ext = VIDEO_TIPOS[String(d.tipo)];
+  if (id.indexOf('v-') !== 0 || !ext) throw new Error('Ese tipo de video no se puede subir');
+  if (!(tam > 0 && tam <= VIDEO_MAX && tam % 1 === 0)) throw new Error('El video es demasiado grande');
+  if (tabla_('Fotos').buscar(id)) return { ok: true, listo: true, duplicado: true };
+  const fecha = /^\d{4}-\d{2}-\d{2}( \d{2}:\d{2})?$/.test(String(d.fecha)) ? String(d.fecha) : ahora_(), nombre = fecha.slice(0, 10) + '_' + id;
+  const p = props_(), k = 'VIDEO_' + id, mini = d.mini ? jpegDe_(d.mini, 4e5) : null;
+  let s = JSON.parse(p.getProperty(k) || 'null');
+  if (!s) {
+    olvidarVideos_();
+    const c = conLock_(function () { return carpeta_(d.carpeta); });
+    s = { uri: abrirVideo_(c.f.getId(), nombre + '.' + ext, d.tipo, tam), carpeta: c.nombre, tam: tam, desde: 0, t: Date.now() };
+    p.setProperty(k, JSON.stringify(s));
+  }
+  if (s.tam !== tam) throw new Error('El video cambió mientras subía');
+  if (!s.archivo && d.parte) {
+    if (desde !== s.desde) return { ok: true, sigue: s.desde };
+    let bytes; try { bytes = Utilities.base64Decode(String(d.parte)); } catch (e) { throw new Error('El video llegó dañado'); }
+    const fin = desde + bytes.length;
+    if (!bytes.length || fin > tam || (fin < tam && bytes.length % 262144)) throw new Error('El video llegó dañado');
+    if (!desde && ['ftyp', 'moov', 'mdat', 'wide', 'free', 'skip'].indexOf(String.fromCharCode.apply(null, bytes.slice(4, 8))) < 0) throw new Error('El archivo no es un video válido');
+    let r = pedirVideo_(s.uri, 'bytes ' + desde + '-' + (fin - 1) + '/' + tam, bytes, d.tipo);
+    if (!r) r = pedirVideo_(s.uri, 'bytes */' + tam); // no quedó claro: se le pregunta a Drive por dónde va
+    if (!r) throw new Error('Drive no recibió esa parte. Se intenta otra vez.');
+    if (r.perdido) { p.deleteProperty(k); return { ok: true, sigue: 0 }; }
+    s.desde = r.desde; if (r.archivo) s.archivo = r.archivo;
+    p.setProperty(k, JSON.stringify(s));
+  }
+  if (!s.archivo || !mini) return { ok: true, sigue: s.archivo ? tam : s.desde };
+  return conLock_(function () {
+    const t = tabla_('Fotos');
+    if (!t.buscar(id)) {
+      const m = archivoUnico_(subcarpeta_(raiz_(), 'Miniaturas El Jaragual'), nombre + '.jpg', mini);
+      agregar_(t, [{ ID: id, Carpeta: s.carpeta, 'ID en Drive': s.archivo, 'ID miniatura': m.getId(), 'Fecha de la foto': fecha, 'Subida por': quien,
+        Sistema: String(d.sistema || '').slice(0, 64), 'Descripción': String(d.descripcion || '').slice(0, 300) }]);
+    }
+    p.deleteProperty(k);
+    return { ok: true, listo: true };
+  });
+}
+function abrirVideo_(carpeta, nombre, tipo, tam) {
+  const r = UrlFetchApp.fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&supportsAllDrives=true', { method: 'post', contentType: 'application/json; charset=UTF-8', muteHttpExceptions: true,
+    headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken(), 'X-Upload-Content-Type': tipo, 'X-Upload-Content-Length': String(tam) }, payload: JSON.stringify({ name: nombre, parents: [carpeta], mimeType: tipo }) });
+  const h = r.getHeaders(), uri = h.Location || h.location;
+  if (r.getResponseCode() !== 200 || !uri) throw new Error('Drive no dejó empezar el video (' + r.getResponseCode() + ')');
+  return uri;
+}
+/** Manda una parte (o pregunta por dónde va). Devuelve {desde, archivo}, {perdido} o null si no se sabe. */
+function pedirVideo_(uri, rango, bytes, tipo) {
+  const op = { method: 'put', headers: { 'Content-Range': rango }, muteHttpExceptions: true, followRedirects: false };
+  if (bytes) { op.payload = bytes; op.contentType = tipo; }
+  let r; try { r = UrlFetchApp.fetch(uri, op); } catch (e) { return null; }
+  const c = r.getResponseCode(), h = r.getHeaders();
+  if (c === 200 || c === 201) return { archivo: JSON.parse(r.getContentText()).id, desde: Number(rango.split('/')[1]) };
+  if (c === 308) { const m = String(h.Range || h.range || '').match(/-(\d+)$/); return { desde: m ? Number(m[1]) + 1 : 0 }; }
+  return c === 404 || c === 410 ? { perdido: true } : null;
+}
+/** Los que quedaron a medias: Drive los borra solo a la semana. */
+function olvidarVideos_() {
+  const p = props_(), l = p.getProperties();
+  Object.keys(l).forEach(function (k) { if (k.indexOf('VIDEO_') === 0) { let s = {}; try { s = JSON.parse(l[k]); } catch (e) { /* se borra */ } if (!(Date.now() - s.t < 6048e5)) p.deleteProperty(k); } });
+}
+/** Entrega un pedazo del video con el PIN, sin enlaces públicos. */
+function accionVideoVer_(d) {
+  const f = tabla_('Fotos').buscar(String(d.id)), desde = Math.max(0, Math.floor(Number(d.desde) || 0));
+  if (!f || f.Estado || f.ID.indexOf('v-') !== 0) throw new Error('Ese video ya no está');
+  const r = UrlFetchApp.fetch('https://www.googleapis.com/drive/v3/files/' + encodeURIComponent(f['ID en Drive']) + '?alt=media&supportsAllDrives=true',
+    { headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken(), Range: 'bytes=' + desde + '-' + (desde + VIDEO_VER - 1) }, muteHttpExceptions: true });
+  const h = r.getHeaders(), m = String(h['Content-Range'] || h['content-range'] || '').match(/\/(\d+)$/);
+  if (r.getResponseCode() !== 206 || !m) throw new Error('No se pudo traer el video');
+  return { ok: true, tam: Number(m[1]), paso: VIDEO_VER, parte: Utilities.base64Encode(r.getContent()) };
 }
 
 /** Vista que genera Google (sirve para HEIC, PNG y JPEG). No pide la ubicación a Drive y además limpia el JPEG. */
