@@ -85,7 +85,7 @@ var SIM = (function () {
       getProperties: function () { return Object.assign({}, S.props); }, setProperties: function (o) { Object.keys(o).forEach(function (k) { S.props[k] = String(o[k]); }); } }; } },
     CacheService: { getScriptCache: function () { return { get: function (k) { return k in S.cache ? S.cache[k] : null; }, put: function (k, v) { S.cache[k] = String(v); }, remove: function (k) { delete S.cache[k]; } }; } },
     LockService: { getScriptLock: function () { return { waitLock: function () { if (S.candado) throw new Error('Candado dentro de candado'); S.candado = true; }, releaseLock: function () { S.candado = false; } }; } },
-    ScriptApp: { getOAuthToken: function () { return 'x'; }, getProjectTriggers: function () { return S.disparadores.map(function (f) { return { getHandlerFunction: function () { return f; } }; }); }, deleteTrigger: function () {},
+    ScriptApp: { AuthMode: { FULL: 'FULL' }, requireAllScopes: function () {}, getOAuthToken: function () { return 'x'; }, getProjectTriggers: function () { return S.disparadores.map(function (f) { return { getHandlerFunction: function () { return f; } }; }); }, deleteTrigger: function () {},
       newTrigger: function (f) { return { timeBased: function () { return { everyHours: function () { return { create: function () { S.disparadores.push(f); } }; } }; } }; } },
     ContentService: { MimeType: { JSON: 'json' }, createTextOutput: function (t) { return { t: t, setMimeType: function () { return this; } }; } },
     UrlFetchApp: { fetch: function (u) {

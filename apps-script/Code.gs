@@ -690,6 +690,7 @@ function onOpen() {
 /** Crea las pestañas nuevas, agrega las columnas I y J y precarga el glosario.
  *  No borra ni reordena nada. Se puede correr varias veces sin duplicar. */
 function configurar() {
+  ScriptApp.requireAllScopes(ScriptApp.AuthMode.FULL); // si falta algún permiso, vuelve a pedirlo
   const ss = SpreadsheetApp.getActive();
   const h = ss.getSheetByName(CFG.BITACORA);
   if (!h) throw new Error('No encuentro la pestaña "' + CFG.BITACORA + '"');
