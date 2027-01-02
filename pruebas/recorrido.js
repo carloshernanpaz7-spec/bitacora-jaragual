@@ -1,7 +1,7 @@
 /* Recorre la app de verdad (app.html) contra la hoja simulada.
    En la consola:  await import('./recorrido.js'); await revisarPantallas(); await flujos(); */
 window.espera = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
-window.RUTAS = ['inicio', 'bitacora', 'bitacora/nuevo', 'sistemas', 'sistemas/nuevo', 'sistemas/editar/compost', 'sistema/invernadero', 'compost', 'lombrices', 'clima', 'cultivos', 'sectores', 'sectores/editar/cafe', 'invernadero', 'ideas', 'ideas/novedades', 'ideas/claude', 'ideas/sinergia', 'datos', 'sensor', 'sensor/compost', 'programa/nada', 'fotos', 'fotos/Paisaje', 'cosecha', 'metas'];
+window.RUTAS = ['inicio', 'bitacora', 'bitacora/nuevo', 'sistemas', 'sistemas/nuevo', 'sistemas/editar/compost', 'sistema/invernadero', 'compost', 'lombrices', 'clima', 'cultivos', 'sectores', 'sectores/editar/cafe', 'invernadero', 'ideas', 'ideas/novedades', 'ideas/claude', 'ideas/sinergia', 'datos', 'sensor', 'sensor/compost', 'programa/nada', 'fotos', 'fotos/Paisaje', 'cosecha', 'metas', 'insectos', 'insectos/nada'];
 /** Desborde a lo ancho, letra menor de 16 px, botones de menos de 44 px y textos raros. */
 window.revisarPantallas = async function (rutas) {
   var mal = [];
@@ -38,7 +38,7 @@ window.fotoFalsa = async function (color, w, h, calidad, ruido) {
   return new File([await new Promise(function (r) { c.toBlob(r, 'image/jpeg', calidad || .8); })], 'x.jpg', { type: 'image/jpeg', lastModified: Date.now() });
 };
 window.flujos = async function () {
-  var r = [], ok = function (n, b) { r.push((b ? '✔ ' : '✘ ') + n); }, fila = function (t, f) { return tabla_(t).filas.filter(f); }, listo = async function () { for (var i = 0; i < 60 && J.cola.length; i++) { J.enviar(); await espera(150); } await espera(150); };
+  var r = [], ok = function (n, b) { r.push((b ? '✔ ' : '✘ ') + n); }, fila = function (t, f) { return tabla_(t).filas.filter(f); }, listo = async function () { await espera(150); for (var i = 0; i < 60 && J.cola.length; i++) { J.enviar(); await espera(150); } await espera(150); };
   window.alert = window.confirm = function () { return true; };
   async function paso(n, f) { try { await f(); } catch (e) { r.push('✘ ' + n + ': ' + e.message); if (hoja()) hoja().close(); } }
   await paso('compost', async function () {
@@ -87,6 +87,17 @@ window.flujos = async function () {
     ok('Fotos en Drive y en la hoja', fila('Fotos', function (x) { return x.Carpeta === 'Cosecha'; }).length === 4 && fila('Fotos', function (x) { return x.Carpeta === 'Paisaje'; }).length === 1);
     location.hash = '#/cosecha'; await espera(700); var p = document.querySelectorAll('.pedazo'); ok('Collage sin texto', p.length >= 9 && !document.querySelector('.plancha').innerText.trim() && [].every.call(p, function (x) { return x.firstChild.src; })); p[4].click(); await espera(150); ok('Toca y abre', !!document.querySelector('.entera')); document.querySelector('.entera').click(); ok('Toca y vuelve', !document.querySelector('.entera'));
   });
+  await paso('insectos', async function () {
+    ok('Diseño en 3D: enlace', (location.hash = '#/invernadero', await espera(150), /^https:\/\/invernadero-el-jaragual\.vercel\.app/.test(boton('Ver el diseño en 3D').href)));
+    var a = await J.guardarFoto(await fotoFalsa('#553'), { carpeta: 'Bichos' }), b = await J.guardarFoto(await fotoFalsa('#845'), { carpeta: 'Bichos' }); await listo(); location.hash = '#/insectos'; await espera(250); ok('Insectos: fotos sin ficha', /Fotos sin ficha \(2\)/i.test(document.body.innerText));
+    document.querySelector('.rejilla button').click(); await espera(100); boton('Crear ficha nueva', hoja()).click(); await espera(100); boton('Guardar', hoja()).click(); ok('Insectos: pide el nombre', /Falta el nombre/.test(hoja().innerText));
+    poner('Nombre común', 'Bicho <img src=x onerror=window.MALO3=1>', hoja()); poner('Nombre científico', 'Especie inventada', hoja()); boton('Milpiés', hoja()).click(); boton('Probable', hoja()).click(); poner('De dónde sale', 'https://example.org/a\njavascript:alert(1)', hoja()); boton('Guardar', hoja()).click(); await listo();
+    var f = fila('Insectos', function (x) { return x['Nombre científico'] === 'Especie inventada'; })[0]; ok('Insectos: ficha en la hoja con su foto', !!f && f.Grupo === 'Milpiés' && f['Identificación'] === 'Probable' && [a, b].indexOf(f.Fotos) >= 0);
+    ok('Insectos: abre la ficha, texto como texto', location.hash === '#/insectos/' + f.ID && !window.MALO3 && /<img src=x/.test(document.body.innerText) && document.querySelectorAll('#pantalla main a[target]').length === 1);
+    boton('Escribir').click(); await espera(100); ok('Insectos: escribir va a su campo', document.activeElement.tagName === 'TEXTAREA'); poner('Cómo se comporta', 'Texto de prueba', hoja()); boton('Guardar', hoja()).click(); await listo(); ok('Insectos: cambiar no borra lo demás', tabla_('Insectos').buscar(f.ID).Comportamiento === 'Texto de prueba' && !!tabla_('Insectos').buscar(f.ID).Fotos);
+    location.hash = '#/insectos'; await espera(200); document.querySelector('.rejilla button').click(); await espera(100); hoja().querySelector('.ops button').click(); await listo(); ok('Insectos: segunda foto a la misma ficha', tabla_('Insectos').buscar(f.ID).Fotos.split(', ').length === 2 && !/Fotos sin ficha/i.test(document.body.innerText));
+    RUTAS.push('insectos/' + f.ID);
+  });
   await paso('novedades', async function () {
     SIM.llamar({ accion: 'novedades_subir', pin: '123456', novedades: [{ titulo: 'Nueva', enlace: 'https://www.cenicafe.org/x', resumen: 'r', en_la_finca: 'f', origen: 'Cenicafé', fecha: '2026-12-20', tipo: 'Estudio revisado' }], clima: [] });
     await J.leerDatos(); location.hash = '#/ideas/novedades'; await espera(200); ok('Por aprobar no se ve', !/Nueva/.test(document.body.innerText)); boton('Por aprobar (Carlos)').click(); await espera(300); poner('Tarea para la próxima', 'Probar lo nuevo', hoja()); boton('Aprobar', hoja()).click(); await espera(500); hoja().close(); await J.leerDatos(); J.repintar(); ok('Aprobada se ve y quedó tarea', /Nueva/.test(document.body.innerText) && fila('Tareas', function (x) { return x['Título'] === 'Probar lo nuevo'; }).length === 1);
@@ -124,7 +135,7 @@ window.flujoClaude = async function (ok) {
   ok('Aprobada: sale en Respuestas', /Respuestas/.test(texto())); [].filter.call(document.querySelectorAll('button'), function (z) { return z.textContent === 'Volver tarea'; }).pop().click(); await espera(100); ok('Se vuelve tarea', hoja().querySelector('input').value === 'Medir la pila'); boton('Guardar', hoja()).click(); await espera(500);
   ok('Tarea con su sistema', tabla_('Tareas').filas.some(function (t) { return t['Título'] === 'Medir la pila' && t.Sistema === 'compost'; }));
   pc('ia_revision_subir', { hallazgos: [{ tipo: 'sugerencia', sistema: 'compost', que_vio: 'Vio algo raro', basado: '#1.1 (2026-11-28)', que_hacer: 'Revisar', seguridad: 'media' }], conclusiones: [{ sistema: 'compost', texto: 'Cómo va: tibia\nFalta: otra medida', basado: '#2.1 (2026-12-12)' }] });
-  await J.leerDatos(); await espera(200); ok('Hallazgo sin aprobar no se ve', !/Vio algo raro/.test(texto())); boton('Por aprobar (1)').click(); await espera(400); poner('Si lo descartas', 'Ya se sabe', hoja()); boton('Descartar', hoja()).click(); await espera(300); hoja().close();
+  await J.leerDatos(); await espera(200); ok('Hallazgo sin aprobar no se ve', !/Vio algo raro/.test(texto())); for (i = 0; i < 40 && !/Por aprobar \(1\)/.test(texto()); i++) { await J.leerDatos(); await espera(150); } boton('Por aprobar (1)').click(); await espera(400); poner('Si lo descartas', 'Ya se sabe', hoja()); boton('Descartar', hoja()).click(); await espera(300); hoja().close();
   ok('Descartado con motivo', tabla_('Hallazgos').filas[0].Motivo === 'Ya se sabe'); location.hash = '#/compost'; await espera(200); ok('Conclusión en la ficha', /Cómo va: tibia/.test(texto()) && /Según Claude/.test(texto()));
   Object.defineProperty(navigator, 'onLine', { get: function () { return !window.SIN_RED; }, configurable: true }); window.SIN_RED = true;
   boton('Preguntar a Claude').click(); await espera(100); hoja().querySelector('textarea').value = 'Pregunta sin señal'; boton('Preguntar', hoja()).click(); await espera(200); ok('Sin señal queda en el teléfono', con().length === 1 && J.lsGet('jg_preguntas', []).length === 1);

@@ -802,6 +802,7 @@ const TABLAS = {
   'Sectores': ['ID', 'Nombre', 'Color', 'Polígono', 'Área m²', 'Plantas', 'Detalle', 'Muestra', 'Estado'],
   'Plantas': ['ID', 'Sector', 'Especie', 'Cantidad', 'X', 'Y', 'Fecha', 'Notas', 'Estado'],
   'Metas': ['ID', 'Nombre', 'Unidad', 'Actual', 'Total', 'Estado', 'Notas'],
+  'Insectos': ['ID', 'Nombre', 'Nombre científico', 'Grupo', 'Identificación', 'Comportamiento', 'Importancia ecológica', 'Importancia para la gente', 'Fuentes', 'Fotos', 'Estado'],
   'Novedades': ['ID', 'Fecha', 'Origen', 'Título', 'Resumen', 'En la finca', 'Enlace', 'Tipo', 'Estado'],
   'Clima': ['Mes', 'Titular', 'Lluvia mín %', 'Lluvia máx %', 'Temperatura', 'Recomendaciones', 'Fuente', 'Enlace', 'Fecha del informe', 'Estado'],
   'Fotos': ['ID', 'Carpeta', 'ID en Drive', 'ID miniatura', 'Fecha de la foto', 'Subida por', 'Sistema', 'Descripción', 'Estado'],
@@ -812,8 +813,8 @@ const TABLAS = {
   'Conclusiones': ['Sistema', 'Texto', 'Basado en', 'Fecha'],
 };
 /** Tablas que la app puede llenar con "guardar" y las columnas que acepta. */
-const EDITABLES = ['Sistemas', 'Mediciones', 'Tareas', 'Cultivos', 'Cosechas', 'Sectores', 'Plantas', 'Metas'];
-const OBLIGA = { 'Sistemas': 'Nombre', 'Mediciones': 'Medida', 'Tareas': 'Título', 'Cultivos': 'Nombre', 'Cosechas': 'Cultivo', 'Sectores': 'Nombre', 'Plantas': 'Especie', 'Metas': 'Nombre' };
+const EDITABLES = ['Sistemas', 'Mediciones', 'Tareas', 'Cultivos', 'Cosechas', 'Sectores', 'Plantas', 'Metas', 'Insectos'];
+const OBLIGA = { 'Sistemas': 'Nombre', 'Mediciones': 'Medida', 'Tareas': 'Título', 'Cultivos': 'Nombre', 'Cosechas': 'Cultivo', 'Sectores': 'Nombre', 'Plantas': 'Especie', 'Metas': 'Nombre', 'Insectos': 'Nombre' };
 const NUMERICAS = ['Área m²', 'Plantas', 'X', 'Y', 'Actual', 'Total'];
 const DE_PERSONA = ['Registra', 'Creada por', 'Hecha por', 'Señales confirmadas por'];
 const LECT = { HOJA: 'Lecturas', RESUMEN: 'Resumen',
@@ -1094,7 +1095,7 @@ const ACCIONES = {
 
 function accionDatos_(d) {
   const r = { ok: true };
-  ['Sistemas', 'Tareas', 'Cultivos', 'Cosechas', 'Sectores', 'Plantas', 'Metas', 'Sensores'].forEach(function (n) { r[n] = vivas_(n).map(sinFila_); });
+  ['Sistemas', 'Tareas', 'Cultivos', 'Cosechas', 'Sectores', 'Plantas', 'Metas', 'Insectos', 'Sensores'].forEach(function (n) { r[n] = vivas_(n).map(sinFila_); });
   r.Tareas = r.Tareas.filter(function (t) { return t.Estado !== 'Hecha'; }).concat(r.Tareas.filter(function (t) { return t.Estado === 'Hecha'; }).slice(-60));
   r.Mediciones = vivas_('Mediciones').slice(-1500).map(sinFila_);
   r.Novedades = vivas_('Novedades').filter(function (n) { return n.Estado === 'aprobada'; }).slice(-60).map(sinFila_);

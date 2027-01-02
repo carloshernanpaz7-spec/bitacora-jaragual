@@ -33,6 +33,8 @@ Computador de Carlos ── cada 30 min ─────────┘  procesad
 - **Novedades:** van aparte de los relatos. La búsqueda usa solo `WebSearch` y `WebFetch`; el informe del IDEAM lo baja el programa y se lee en otra llamada sin herramientas. Ninguna recibe el PIN ni archivos del computador. Todo entra por aprobar.
 - **Revisión y preguntas:** solo con `PIN_ADMIN`. Una llamada sin herramientas lee los datos de la finca y, si hace falta, escribe la búsqueda; otra con internet recibe solo esa búsqueda. El programa descarta lo que cite un registro que no existe. Todo entra por aprobar, menos la conclusión de cada sistema.
 - **Fotos:** el teléfono las vuelve a dibujar a 1.600 px antes de subirlas, y así pierden la ubicación. La app las pide con el PIN; no usa enlaces públicos.
+- **Insectos:** pestaña `Insectos`, una fila por especie. `Fotos` lleva los ID de la pestaña `Fotos`, separados por coma; la primera es la portada. Las fotos de la carpeta Bichos que no están en ninguna ficha salen en "Fotos sin ficha".
+- **Diseño 3D del invernadero:** es una página aparte. Se abre desde Invernadero y necesita señal.
 - **Videos:** MP4 o MOV de hasta 200 MB. El teléfono les borra la ubicación de la cabecera y los sube por partes de 2 MB; si se corta la señal, siguen donde iban. Van en la misma pestaña `Fotos`, con el ID que empieza por `v-`. Los que se ponen directo en Drive no aparecen en la app.
 - **Pronóstico:** [Open-Meteo](https://open-meteo.com/en/terms), consultado desde el Apps Script (CC BY 4.0). Es estimado, no medido en la finca.
 

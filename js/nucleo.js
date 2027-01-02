@@ -149,7 +149,7 @@ var J = (function () {
     throw Object.assign(new Error(t), { admin: r && r.admin });
   };
 
-  var VACIOS = ['Sistemas', 'Tareas', 'Cultivos', 'Cosechas', 'Sectores', 'Plantas', 'Metas', 'Sensores', 'Mediciones', 'Novedades', 'Clima', 'Fotos', 'Consultas', 'Hallazgos', 'Conclusiones'];
+  var VACIOS = ['Sistemas', 'Tareas', 'Cultivos', 'Cosechas', 'Sectores', 'Plantas', 'Metas', 'Insectos', 'Sensores', 'Mediciones', 'Novedades', 'Clima', 'Fotos', 'Consultas', 'Hallazgos', 'Conclusiones'];
   J.t = function (tabla) { return ((J.datos && J.datos[tabla]) || []).filter(function (f) { return f.Estado !== 'Archivado'; }); };
   J.uno = function (tabla, id) { return J.t(tabla).filter(function (f) { return f.ID === id; })[0] || null; };
 

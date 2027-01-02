@@ -113,6 +113,7 @@
       g.appendChild(svg('circle', { class: 'p', cx: p.X, cy: p.Y, r: k[1], fill: k[0], 'fill-opacity': p.Fecha ? 1 : .55, stroke: 'light-dark(#18261c,#e8efe6)', 'stroke-width': p.Fecha ? 2.2 : .8, 'stroke-dasharray': p.Fecha ? null : '2 1.5', opacity: on ? 1 : .13, onclick: function () { editarPlanta(p); } }));
     });
     m.appendChild(g);
+    m.appendChild(el('a', { class: 'btn', href: 'https://invernadero-el-jaragual.vercel.app', target: '_blank', rel: 'noopener noreferrer', text: 'Ver el diseño en 3D', onclick: function (e) { if (!J.enLinea()) { e.preventDefault(); J.aviso('El diseño en 3D necesita señal.', 'err'); } } }));
     m.appendChild(el('div', { style: 'min-height:62px' }, [el('div', { class: 'titulo', text: esp || 'Todo el plan' }), el('div', { text: esp ? n[esp] + (n[esp] === 1 ? ' planta. ' : ' plantas. ') + deEspecie(esp, especies)[2] : l.length ? total + ' plantas de ' + especies.length + ' especies. Sembradas: ' + sembradas + '.' : 'Toca el plano para poner una planta.' }),
       esp && l.some(function (p) { return p.Especie === esp && !p.Fecha; }) ? J.boton('Marcar sembradas todas las de ' + esp.toLowerCase(), function () { J.guardar(l.filter(function (p) { return p.Especie === esp && !p.Fecha; }).map(function (p) { return { tabla: 'Plantas', fila: { ID: p.ID, Fecha: J.hoy() } }; })); }, 'alt', { style: 'margin-top:10px' }) : null]));
     if (!l.length) m.appendChild(J.boton('Agregar una planta', function () { editarPlanta({ ID: 'pl-' + J.uuid(), X: 70, Y: 78 }, true); }));

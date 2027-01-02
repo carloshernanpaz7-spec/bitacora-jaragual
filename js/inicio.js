@@ -22,7 +22,7 @@
       el('span', { text: t.length ? t.slice(0, 2).map(function (x) { return x['Título']; }).join('. ') + (t.length > 2 ? '. Y ' + plural(t.length - 2, 'cosa más.', 'cosas más.') : '.') : 'Agregar la primera tarea' })]));
     function de(carpeta) { var k = J.plano(carpeta); return fotos.filter(function (f) { return J.plano(f.Carpeta) === k; })[0]; }
     function deSis(id) { var s = J.uno('Sistemas', id), f = s && s.Foto; return f ? { ID: f } : fotos.filter(function (x) { return x.Sistema === id; })[0]; }
-    var v = J.visitas && J.visitas(), s = J.t('Sistemas').filter(function (x) { return x.Estado !== 'Pausado'; }), me = J.t('Metas');
+    var v = J.visitas && J.visitas(), s = J.t('Sistemas').filter(function (x) { return x.Estado !== 'Pausado'; }), me = J.t('Metas'), ins = J.t('Insectos');
     function sigue(id) { var x = t.filter(function (y) { return y.Sistema === id; })[0]; return x ? x['Título'] : (J.ultimoDato && J.ultimoDato(id)) || 'Sin medidas'; }
     m.appendChild(el('div', { class: 'accesos' }, [
       acceso('bitacora', 'Bitácora', v ? plural(v.total, 'relato', 'relatos') : 'Lo que se hizo', de('La casa')),
@@ -32,7 +32,8 @@
       acceso('ideas', 'Ideas', 'Novedades y qué probar', de('Hongos y líquenes')),
       acceso('sectores', 'Sectores', 'Qué hay en cada parte', de('Paisaje')),
       acceso('invernadero', 'Invernadero', plural(J.t('Plantas').length, 'planta', 'plantas'), deSis('invernadero')),
-      acceso('metas', 'Metas', me.length ? plural(me.length, 'meta', 'metas') : 'Crear la primera', de('Bichos')),
+      acceso('metas', 'Metas', me.length ? plural(me.length, 'meta', 'metas') : 'Crear la primera', null),
+      acceso('insectos', 'Insectos', ins.length ? plural(ins.length, 'especie', 'especies') : 'Bichos de la finca', de('Bichos')),
       acceso('datos', 'Datos', J.t('Sensores').length ? plural(J.t('Sensores').length, 'sensor', 'sensores') : 'Sensores', null),
       acceso('cosecha', 'Cosecha', 'Fotos de cada subida', de('Cosecha')),
     ]));

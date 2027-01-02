@@ -50,6 +50,7 @@ function probarAcciones(log) {
   igual('cambia solo lo que llega', [tabla_('Tareas').buscar('t-s1').Estado, tabla_('Tareas').buscar('t-s1')['Título']], ['Hecha', 'Medir el centro de la pila']);
   igual('no escribe en Sensores ni Operaciones', [g('Sensores', { ID: 'zz' }).ok, g('Operaciones', { ID: 'zz' }).ok], [false, false]);
   igual('archivar por guardar no se puede', g('Metas', { ID: 'meta-1', Estado: 'Archivado' }).ok, false);
+  igual('insectos: guarda, exige nombre y sale en datos', [g('Insectos', { ID: 'ins-1', Nombre: 'Bicho', Fotos: 'f-1, f-2' }).ok, g('Insectos', { ID: 'ins-2', Grupo: 'Insecto' }).ok, p('datos').Insectos], [true, false, [{ ID: 'ins-1', Nombre: 'Bicho', Fotos: 'f-1, f-2' }]]);
   igual('dibujo inválido', g('Sectores', { ID: 'cafe', 'Polígono': '1,2 <script>' }).ok, false);
   g('Tareas', { ID: 'tt-f', 'Título': '=IMPORTXML("http://x")' });
   igual('un texto con = no es fórmula', tabla_('Tareas').buscar('tt-f')['Título'], '=IMPORTXML("http://x")');
